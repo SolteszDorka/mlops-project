@@ -47,3 +47,14 @@ curl -X POST localhost:8000/train -H 'content-type: application/json' -d '{"para
 
 `/train` registers a new version every time, but only moves the `champion` alias when the new holdout metric is
 at least as good as the current champion's (`promoted: false` otherwise).
+
+## Pre-commit hooks
+
+```
+pip install -r requirements-dev.txt
+pre-commit install          # runs on every commit
+pre-commit run --all-files  # run manually
+```
+
+Hooks: end-of-file / whitespace / yaml checks, flake8, pyright, a fast pytest subset (config + preprocessing,
+no MLflow) and gitleaks, which blocks commits that contain tokens. The real `.env` is git-ignored.
