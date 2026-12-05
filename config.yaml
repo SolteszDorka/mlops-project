@@ -1,0 +1,19 @@
+data:
+  raw_path: data/raw/dataset.csv
+  processed_dir: data/processed
+  target: target
+  test_size: 0.2
+  seed: 42
+model:
+  name: mlops-model
+  type: random_forest
+  primary_metric: f1
+  greater_is_better: true
+  params:
+    n_estimators: 100
+    max_depth: null
+mlflow:
+  experiment: mlops-experiment
+  tracking_uri: sqlite:///mlflow.db
+paths:
+  request_db: logs/requests.db
