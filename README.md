@@ -25,3 +25,25 @@ dvc push          # upload new data
 ```
 
 The paths and the target column come from `config.yaml` (`data.raw_path`, `data.target`).
+
+## Running with Docker
+
+```
+cp .env.example .env
+docker compose up --build
+```
+
+Start-up order: `mlflow` (5000) -> `bootstrap` (one-shot: downloads the dataset if missing, preprocesses,
+trains and registers the first model as champion, exits) -> `api` (8000).
+When `/health` is green, `/predict` and `/train` are ready.
+
+- MLflow UI: http://localhost:5000
+- API docs (Swagger): http://localhost:8000/docs
+
+```
+curl localhost:8000/health
+curl -X POST localhost:8000/train -H 'content-type: application/json' -d '{"params": {"n_estimators": 200}}'
+```
+
+`/train` registers a new version every time, but only moves the `champion` alias when the new holdout metric is
+at least as good as the current champion's (`promoted: false` otherwise).
