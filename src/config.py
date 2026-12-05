@@ -48,6 +48,7 @@ class Config:
     model: ModelConfig
     mlflow: MlflowConfig
     request_db: str
+    drift_report: str
 
 
 def load_config(path: str | None = None) -> Config:
@@ -62,4 +63,5 @@ def load_config(path: str | None = None) -> Config:
         model=ModelConfig(**raw["model"]),
         mlflow=MlflowConfig(**mlflow_raw),
         request_db=str(os.environ.get("REQUEST_DB", raw["paths"]["request_db"])),
+        drift_report=str(raw["paths"].get("drift_report", "reports/drift_report.html")),
     )
