@@ -58,3 +58,11 @@ pre-commit run --all-files  # run manually
 
 Hooks: end-of-file / whitespace / yaml checks, flake8, pyright, a fast pytest subset (config + preprocessing,
 no MLflow) and gitleaks, which blocks commits that contain tokens. The real `.env` is git-ignored.
+
+## Dashboard (Streamlit + Evidently)
+
+`docker compose up` also starts the dashboard at http://localhost:8501. It shows the number of logged predict and
+train requests, the distribution of predictions, and a **Report generálása** button that builds the Evidently
+data drift report (training data vs. logged `/predict` inputs) and embeds the HTML.
+With fewer than 30 logged predictions it shows a warning instead of a report.
+The dashboard only calls `src/drift.py` and `src/request_log.py`; all logic lives in `src/`.
