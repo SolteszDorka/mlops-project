@@ -71,4 +71,5 @@ def predict_endpoint(request: PredictRequest, cfg: Config = Depends(get_config))
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ValueError as exc:  # sklearn raises ValueError for missing columns
         raise HTTPException(status_code=422, detail=f"invalid records: {exc}") from exc
+    log_predictions(cfg.request_db, request.records, predictions, version)
     return PredictResponse(predictions=predictions, model_version=version)
