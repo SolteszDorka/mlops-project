@@ -1,5 +1,8 @@
 """Data drift: training data (reference) vs. logged predict requests (current)."""
 import pandas as pd
+from evidently import Report
+from evidently.core.report import Snapshot
+from evidently.presets import DataDriftPreset
 
 from src.config import Config
 from src.request_log import read_predictions
@@ -16,3 +19,9 @@ def load_reference(cfg: Config) -> pd.DataFrame:
 def load_current(cfg: Config) -> pd.DataFrame:
     """Current data: logged /predict inputs (feature columns only)."""
     return read_predictions(cfg.request_db).drop(columns=LOG_COLUMNS, errors="ignore")
+
+
+def build_report(reference: pd.DataFrame, current: pd.DataFrame) -> Snapshot:
+    """Run the Evidently DataDriftPreset on the columns both frames share."""
+    columns = [c for c in reference.columns if c in current.columns]
+    return Report([DataDriftPreset()]).run(current[columns], reference[columns])
