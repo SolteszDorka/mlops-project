@@ -1,7 +1,7 @@
 """FastAPI application: health and training endpoints."""
 from functools import lru_cache
 
-from fastapi import Depends, FastAPI
+from fastapi import Depends, FastAPI, HTTPException
 
 from src.api.schemas import HealthResponse, TrainRequest, TrainResponse
 from src.config import Config, load_config
@@ -28,7 +28,12 @@ def health(cfg: Config = Depends(get_config)) -> HealthResponse:
 def train_endpoint(request: TrainRequest | None = None, cfg: Config = Depends(get_config)) -> TrainResponse:
     """Train a new model, register it and promote it to champion only if it is not worse."""
     request = request or TrainRequest()
-    result = train(cfg, request.params)
+    try:
+        result = train(cfg, request.params)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=409, detail=f"processed data missing, run preprocessing first: {exc}") from exc
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=f"invalid training parameters: {exc}") from exc
     promotion = register_and_promote(cfg, result.model_uri)
     return TrainResponse(
         run_id=result.run_id, metrics=result.metrics, model_version=promotion.version, promoted=promotion.promoted,
