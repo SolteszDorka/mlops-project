@@ -1,9 +1,11 @@
 """Training: sklearn Pipeline, MLflow run with params, metrics, model and artifacts."""
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+import matplotlib
+import matplotlib.pyplot as plt
 import mlflow
 import mlflow.sklearn
 import pandas as pd
@@ -11,11 +13,13 @@ from mlflow.models import infer_signature
 from sklearn.base import BaseEstimator
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
+from sklearn.metrics import ConfusionMatrixDisplay, accuracy_score, f1_score, precision_score, recall_score
 from sklearn.pipeline import Pipeline
 
 from src.config import Config, load_config
 from src.preprocessing import build_preprocessor
+
+matplotlib.use("Agg")  # headless backend, no display in containers
 
 MODELS: dict[str, Callable[..., BaseEstimator]] = {
     "random_forest": RandomForestClassifier,
@@ -93,6 +97,10 @@ def train(cfg: Config, params: dict[str, Any] | None = None) -> TrainResult:
         if cfg.model.primary_metric not in metrics:
             raise ValueError(f"primary_metric '{cfg.model.primary_metric}' not in {sorted(metrics)}")
         mlflow.log_metrics(metrics)
+        figure = ConfusionMatrixDisplay.from_predictions(test_df[target], predictions).figure_
+        mlflow.log_figure(figure, "confusion_matrix.png")
+        plt.close(figure)
+        mlflow.log_dict(asdict(cfg), "config.json")
         info = mlflow.sklearn.log_model(
             pipeline,
             name="model",
