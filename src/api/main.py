@@ -2,6 +2,7 @@
 from functools import lru_cache
 
 from fastapi import Depends, FastAPI, HTTPException
+from mlflow import MlflowClient
 
 from src.api.schemas import HealthResponse, TrainRequest, TrainResponse
 from src.config import Config, load_config
@@ -35,6 +36,10 @@ def train_endpoint(request: TrainRequest | None = None, cfg: Config = Depends(ge
     except (TypeError, ValueError) as exc:
         raise HTTPException(status_code=422, detail=f"invalid training parameters: {exc}") from exc
     promotion = register_and_promote(cfg, result.model_uri)
-    return TrainResponse(
+    response = TrainResponse(
         run_id=result.run_id, metrics=result.metrics, model_version=promotion.version, promoted=promotion.promoted,
     )
+    client = MlflowClient(cfg.mlflow.tracking_uri)
+    client.log_dict(result.run_id, request.model_dump(), "train_request.json")
+    client.log_dict(result.run_id, response.model_dump(), "train_response.json")
+    return response
