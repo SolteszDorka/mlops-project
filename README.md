@@ -85,3 +85,22 @@ dvc repro      # preprocess -> train
 A DVC remote egy lokális mappa a repo mellett (`../dvc-storage`). Tiszta klónon ez nincs meg, ezért a bootstrap
 a `data.raw_url`-ről is be tudja tölteni az adatot.
 
+## API használat és automatikus minőségvédelem
+
+```
+curl localhost:8000/health
+curl -X POST localhost:8000/train -H 'content-type: application/json' -d '{"params": {"n_estimators": 200}}'
+curl -X POST localhost:8000/predict -H 'content-type: application/json' \
+  -d '{"records": [{"Pclass": 3, "Sex": "male", "Age": 22, "SibSp": 1, "Parch": 0, "Fare": 7.25, "Embarked": "S"}]}'
+```
+
+- `POST /train` (opcionális hiperparaméterek): új modellverziót regisztrál, a **holdout** teszthalmazon (fix seed: 42)
+  összeveti a `champion` aliasú verzióval, és csak akkor állítja át az aliast, ha legalább olyan jó
+  (`model.primary_metric`, `model.greater_is_better` a configban). A döntés a runon is látszik
+  (`promotion=accepted|rejected`). Válasz: `run_id`, `metrics`, `model_version`, `promoted`.
+- `POST /predict` (1–1000 rekord): mindig a `models:/<név>@champion` modellt használja. Champion nélkül 503, hiányzó
+  oszlopnál 422 érthető hibával.
+- Minden kérés a `requests.db`-be kerül; a predict logok az adott modell MLflow runjához is csatolva vannak.
+- Drift szimulálása: `python -m scripts.simulate_traffic` (kb. 300 kérés eltolt értékekkel), majd a dashboardon
+  a **Report generálása** gomb.
+
