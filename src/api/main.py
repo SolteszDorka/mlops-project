@@ -6,6 +6,7 @@ from mlflow import MlflowClient
 
 from src.api.schemas import HealthResponse, PredictRequest, PredictResponse, TrainRequest, TrainResponse
 from src.config import Config, load_config
+from src.request_log import log_predictions, log_train
 from src.prediction import NoChampionError, predict
 from src.registry import get_champion, register_and_promote
 from src.training import train
@@ -52,6 +53,7 @@ def train_endpoint(request: TrainRequest | None = None, cfg: Config = Depends(ge
     client = MlflowClient(cfg.mlflow.tracking_uri)
     client.log_dict(result.run_id, request.model_dump(), "train_request.json")
     client.log_dict(result.run_id, response.model_dump(), "train_response.json")
+    log_train(cfg.request_db, request.params, response.run_id, response.model_dump())
     return response
 
 
