@@ -6,6 +6,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+import pandas as pd
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS train_requests (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -53,3 +55,24 @@ def log_predictions(path: str, records: list[dict[str, Any]], predictions: list[
             for r, p in zip(records, predictions, strict=True)]
     with closing(connect(path)) as conn, conn:
         conn.executemany("INSERT INTO predictions (ts, input, prediction, model_version) VALUES (?, ?, ?, ?)", rows)
+
+
+def read_predictions(path: str) -> pd.DataFrame:
+    """Logged predictions as a DataFrame: one column per input feature, plus prediction, model_version, ts."""
+    with closing(connect(path)) as conn:
+        rows = conn.execute("SELECT ts, input, prediction, model_version FROM predictions ORDER BY id").fetchall()
+    if not rows:
+        return pd.DataFrame(columns=["ts", "prediction", "model_version"])
+    features = pd.DataFrame([json.loads(r[1]) for r in rows])
+    meta = pd.DataFrame({
+        "ts": [r[0] for r in rows],
+        "prediction": [json.loads(r[2]) for r in rows],
+        "model_version": [r[3] for r in rows],
+    })
+    return pd.concat([features, meta], axis=1)
+
+
+def read_train_requests(path: str) -> pd.DataFrame:
+    """Logged train requests as a DataFrame (params and result stay JSON strings)."""
+    with closing(connect(path)) as conn:
+        return pd.read_sql_query("SELECT id, ts, params, run_id, result FROM train_requests ORDER BY id", conn)
