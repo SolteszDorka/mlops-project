@@ -1,15 +1,19 @@
 """FastAPI application: health and training endpoints."""
+import logging
 from functools import lru_cache
 
 from fastapi import Depends, FastAPI, HTTPException
 from mlflow import MlflowClient
+from mlflow.exceptions import MlflowException
 
 from src.api.schemas import HealthResponse, PredictRequest, PredictResponse, TrainRequest, TrainResponse
 from src.config import Config, load_config
+from src.request_log import log_predictions, log_predictions_artifact, log_train
 from src.prediction import NoChampionError, predict
 from src.registry import get_champion, register_and_promote
 from src.training import train
 
+logger = logging.getLogger(__name__)
 app = FastAPI(
     title="MLOps API",
     version="1.0.0",
@@ -52,6 +56,7 @@ def train_endpoint(request: TrainRequest | None = None, cfg: Config = Depends(ge
     client = MlflowClient(cfg.mlflow.tracking_uri)
     client.log_dict(result.run_id, request.model_dump(), "train_request.json")
     client.log_dict(result.run_id, response.model_dump(), "train_response.json")
+    log_train(cfg.request_db, request.params, response.run_id, response.model_dump())
     return response
 
 
@@ -69,4 +74,9 @@ def predict_endpoint(request: PredictRequest, cfg: Config = Depends(get_config))
         raise HTTPException(status_code=503, detail=str(exc)) from exc
     except ValueError as exc:  # sklearn raises ValueError for missing columns
         raise HTTPException(status_code=422, detail=f"invalid records: {exc}") from exc
+    log_predictions(cfg.request_db, request.records, predictions, version)
+    try:
+        log_predictions_artifact(cfg, version, request.records, predictions)
+    except MlflowException:  # the answer is already computed; a tracking hiccup must not fail the request
+        logger.warning("could not log predict artifact to MLflow", exc_info=True)
     return PredictResponse(predictions=predictions, model_version=version)
