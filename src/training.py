@@ -5,7 +5,9 @@ from pathlib import Path
 from typing import Any
 
 import mlflow
+import mlflow.sklearn
 import pandas as pd
+from mlflow.models import infer_signature
 from sklearn.base import BaseEstimator
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
@@ -59,6 +61,7 @@ class TrainResult:
     """Outcome of one training run."""
 
     run_id: str
+    model_uri: str
     metrics: dict[str, float]
 
 
@@ -82,9 +85,18 @@ def train(cfg: Config, params: dict[str, Any] | None = None) -> TrainResult:
             "n_test": len(test_df),
             **merged_params(cfg, params),
         })
-        pipeline.fit(train_df.drop(columns=[target]), train_df[target])
-        metrics = compute_metrics(test_df[target], pipeline.predict(test_df.drop(columns=[target])))
+        features = train_df.drop(columns=[target])
+        pipeline.fit(features, train_df[target])
+        test_x = test_df.drop(columns=[target])
+        predictions = pipeline.predict(test_x)
+        metrics = compute_metrics(test_df[target], predictions)
         if cfg.model.primary_metric not in metrics:
             raise ValueError(f"primary_metric '{cfg.model.primary_metric}' not in {sorted(metrics)}")
         mlflow.log_metrics(metrics)
-        return TrainResult(run_id=run.info.run_id, metrics=metrics)
+        info = mlflow.sklearn.log_model(
+            pipeline,
+            name="model",
+            signature=infer_signature(test_x, predictions),
+            input_example=features.head(5),
+        )
+        return TrainResult(run_id=run.info.run_id, model_uri=info.model_uri, metrics=metrics)
