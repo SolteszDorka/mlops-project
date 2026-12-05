@@ -98,7 +98,8 @@ curl -X POST localhost:8000/predict -H 'content-type: application/json' \
   összeveti a `champion` aliasú verzióval, és csak akkor állítja át az aliast, ha legalább olyan jó
   (`model.primary_metric`, `model.greater_is_better` a configban). A döntés a runon is látszik
   (`promotion=accepted|rejected`). Válasz: `run_id`, `metrics`, `model_version`, `promoted`.
-- `POST /predict` (1–1000 rekord): mindig a `models:/<név>@champion` modellt használja. Champion nélkül 503, hiányzó
+- `POST /predict` (1–1000 rekord): mindig a `champion` alias által mutatott verziót használja (az aliast
+  feloldja, majd azt a verziót tölti be és cache-eli, így egy közben történő promóció sem keveri össze a kettőt). Champion nélkül 503, hiányzó
   oszlopnál 422 érthető hibával.
 - Minden kérés a `requests.db`-be kerül; a predict logok az adott modell MLflow runjához is csatolva vannak.
 - Drift szimulálása: `python -m scripts.simulate_traffic` (kb. 300 kérés eltolt értékekkel), majd a dashboardon
@@ -135,7 +136,7 @@ klónból, a champion/challenger viselkedés kipróbálása az MLflow felületé
 - **Champion metrika elavulhat:** az összehasonlítás a champion tanításkor logolt metrikáját használja; ha a
   holdout halmaz változik, újra kell tanítani.
 - **Versenyhelyzet:** két egyidejű `/train` ugyanarra az aliasra versenyezhet; a `/train` szinkron, a tanítás idejére
-  lefoglal egy workert. A predict cache kulcsa a champion verziója, de a modell az alias alapján töltődik be.
+  lefoglal egy workert.
 - **Modellformátum:** a modell cloudpickle-lel mentődik (a skops elutasítja a fa modelleket); csak a saját,
   megbízható MLflow szerverről szabad betölteni.
 - **Csak osztályozás:** a metrikák és a stratifikált split osztályozásra készültek.
