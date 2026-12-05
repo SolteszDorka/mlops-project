@@ -1,7 +1,7 @@
 data:
   raw_path: data/raw/dataset.csv
   processed_dir: data/processed
-  target: target
+  target: Survived
   test_size: 0.2
   seed: 42
 model:

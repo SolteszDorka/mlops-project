@@ -1,0 +1,15 @@
+stages:
+  preprocess:
+    cmd: python -m src.preprocessing
+    deps:
+      - src/preprocessing.py
+      - data/raw/dataset.csv
+      - config.yaml
+    outs:
+      - data/processed
+  train:
+    cmd: python -m src.training
+    deps:
+      - src/training.py
+      - data/processed
+      - config.yaml
