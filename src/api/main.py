@@ -1,0 +1,54 @@
+"""FastAPI application: health and training endpoints."""
+from functools import lru_cache
+
+from fastapi import Depends, FastAPI, HTTPException
+from mlflow import MlflowClient
+
+from src.api.schemas import HealthResponse, TrainRequest, TrainResponse
+from src.config import Config, load_config
+from src.registry import get_champion, register_and_promote
+from src.training import train
+
+app = FastAPI(
+    title="MLOps API",
+    version="1.0.0",
+    description="Train models and promote them to champion only when they are at least as good.",
+)
+
+
+@lru_cache
+def get_config() -> Config:
+    """Load config.yaml once per process; tests override this dependency."""
+    return load_config()
+
+
+@app.get("/health", response_model=HealthResponse, summary="Service status and champion version")
+def health(cfg: Config = Depends(get_config)) -> HealthResponse:
+    """Report service status and the current champion version."""
+    champion = get_champion(cfg)
+    return HealthResponse(status="ok", champion_version=int(champion.version) if champion else None)
+
+
+@app.post(
+    "/train",
+    response_model=TrainResponse,
+    summary="Train, register and (maybe) promote a model",
+    responses={409: {"description": "Processed data missing"}, 422: {"description": "Invalid hyperparameters"}},
+)
+def train_endpoint(request: TrainRequest | None = None, cfg: Config = Depends(get_config)) -> TrainResponse:
+    """Train a new model, register it and promote it to champion only if it is not worse."""
+    request = request or TrainRequest()
+    try:
+        result = train(cfg, request.params)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=409, detail=f"processed data missing, run preprocessing first: {exc}") from exc
+    except (TypeError, ValueError) as exc:
+        raise HTTPException(status_code=422, detail=f"invalid training parameters: {exc}") from exc
+    promotion = register_and_promote(cfg, result.model_uri)
+    response = TrainResponse(
+        run_id=result.run_id, metrics=result.metrics, model_version=promotion.version, promoted=promotion.promoted,
+    )
+    client = MlflowClient(cfg.mlflow.tracking_uri)
+    client.log_dict(result.run_id, request.model_dump(), "train_request.json")
+    client.log_dict(result.run_id, response.model_dump(), "train_response.json")
+    return response
