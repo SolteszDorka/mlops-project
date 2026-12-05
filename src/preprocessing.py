@@ -2,6 +2,8 @@
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import OneHotEncoder
 
 
 def load_data(path: str) -> pd.DataFrame:
@@ -30,7 +32,15 @@ def clean_data(df: pd.DataFrame, target: str) -> pd.DataFrame:
 
 
 def build_preprocessor(df: pd.DataFrame, target: str) -> ColumnTransformer:
-    """Build the (unfitted) feature transformer; imputes missing values, per column type."""
+    """Build the (unfitted) feature transformer; imputes and one-hot encodes categoricals."""
     features = df.drop(columns=[target])
     numeric = features.select_dtypes(include="number").columns.tolist()
-    return ColumnTransformer([("num", SimpleImputer(strategy="median"), numeric)])
+    categorical = [c for c in features.columns if c not in numeric]
+    cat_pipe = Pipeline([
+        ("impute", SimpleImputer(strategy="most_frequent")),
+        ("encode", OneHotEncoder(handle_unknown="ignore")),
+    ])
+    return ColumnTransformer([
+        ("num", SimpleImputer(strategy="median"), numeric),
+        ("cat", cat_pipe, categorical),
+    ])
