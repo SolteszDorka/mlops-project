@@ -1,9 +1,15 @@
 """Pure preprocessing functions: DataFrame in, DataFrame out."""
+from pathlib import Path
+from typing import cast
+
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
+from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import OneHotEncoder, StandardScaler
+
+from src.config import Config, load_config
 
 
 def load_data(path: str) -> pd.DataFrame:
@@ -17,9 +23,10 @@ MAX_UNIQUE_RATIO = 0.5
 
 def _is_unusable(col: pd.Series) -> bool:
     """True for columns that carry no signal: mostly missing, ID-like or free text."""
-    if col.isna().mean() > MAX_MISSING_RATIO or col.nunique() == len(col):
+    n_unique = int(col.nunique())
+    if float(col.isna().mean()) > MAX_MISSING_RATIO or n_unique == len(col):
         return True
-    return not pd.api.types.is_numeric_dtype(col) and col.nunique() / len(col) > MAX_UNIQUE_RATIO
+    return not pd.api.types.is_numeric_dtype(col) and n_unique / len(col) > MAX_UNIQUE_RATIO
 
 
 def clean_data(df: pd.DataFrame, target: str) -> pd.DataFrame:
@@ -27,7 +34,7 @@ def clean_data(df: pd.DataFrame, target: str) -> pd.DataFrame:
     df = df.dropna(subset=[target]).drop_duplicates()
     if df.empty:
         raise ValueError(f"no rows with a value in target column '{target}'")
-    unusable = [c for c in df.columns if c != target and _is_unusable(df[c])]
+    unusable = [c for c in df.columns if c != target and _is_unusable(cast(pd.Series, df[c]))]
     return df.drop(columns=unusable).reset_index(drop=True)
 
 
@@ -45,3 +52,36 @@ def build_preprocessor(df: pd.DataFrame, target: str) -> ColumnTransformer:
         ("num", num_pipe, numeric),
         ("cat", cat_pipe, categorical),
     ])
+
+
+MAX_CLASSES_FOR_STRATIFY = 20
+
+
+def split_data(df: pd.DataFrame, target: str, test_size: float, seed: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Fixed-seed holdout split; stratified when the target looks like a class label."""
+    labels = cast(pd.Series, df[target])
+    stratify = labels if int(labels.nunique()) <= MAX_CLASSES_FOR_STRATIFY else None
+    train, test = cast(
+        tuple[pd.DataFrame, pd.DataFrame],
+        train_test_split(df, test_size=test_size, random_state=seed, stratify=stratify),
+    )
+    return train.reset_index(drop=True), test.reset_index(drop=True)
+
+
+def save_processed(train: pd.DataFrame, test: pd.DataFrame, out_dir: str) -> None:
+    """Write train.csv and test.csv into out_dir."""
+    Path(out_dir).mkdir(parents=True, exist_ok=True)
+    train.to_csv(Path(out_dir) / "train.csv", index=False)
+    test.to_csv(Path(out_dir) / "test.csv", index=False)
+
+
+def run(cfg: Config | None = None) -> None:
+    """Full preprocessing step: load, clean, split, save (DVC preprocess stage)."""
+    cfg = cfg or load_config()
+    df = clean_data(load_data(cfg.data.raw_path), cfg.data.target)
+    train, test = split_data(df, cfg.data.target, cfg.data.test_size, cfg.data.seed)
+    save_processed(train, test, cfg.data.processed_dir)
+
+
+if __name__ == "__main__":
+    run()
