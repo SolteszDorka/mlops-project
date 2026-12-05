@@ -3,7 +3,7 @@ import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import OneHotEncoder
+from sklearn.preprocessing import OneHotEncoder, StandardScaler
 
 
 def load_data(path: str) -> pd.DataFrame:
@@ -32,7 +32,7 @@ def clean_data(df: pd.DataFrame, target: str) -> pd.DataFrame:
 
 
 def build_preprocessor(df: pd.DataFrame, target: str) -> ColumnTransformer:
-    """Build the (unfitted) feature transformer; imputes and one-hot encodes categoricals."""
+    """Build the (unfitted) feature transformer; imputes, scales numerics, one-hot encodes categoricals."""
     features = df.drop(columns=[target])
     numeric = features.select_dtypes(include="number").columns.tolist()
     categorical = [c for c in features.columns if c not in numeric]
@@ -40,7 +40,8 @@ def build_preprocessor(df: pd.DataFrame, target: str) -> ColumnTransformer:
         ("impute", SimpleImputer(strategy="most_frequent")),
         ("encode", OneHotEncoder(handle_unknown="ignore")),
     ])
+    num_pipe = Pipeline([("impute", SimpleImputer(strategy="median")), ("scale", StandardScaler())])
     return ColumnTransformer([
-        ("num", SimpleImputer(strategy="median"), numeric),
+        ("num", num_pipe, numeric),
         ("cat", cat_pipe, categorical),
     ])
