@@ -1,4 +1,6 @@
 """Data drift: training data (reference) vs. logged predict requests (current)."""
+from pathlib import Path
+
 import pandas as pd
 from evidently import Report
 from evidently.core.report import Snapshot
@@ -25,3 +27,9 @@ def build_report(reference: pd.DataFrame, current: pd.DataFrame) -> Snapshot:
     """Run the Evidently DataDriftPreset on the columns both frames share."""
     columns = [c for c in reference.columns if c in current.columns]
     return Report([DataDriftPreset()]).run(current[columns], reference[columns])
+
+
+def save_html(snapshot: Snapshot, path: str) -> None:
+    """Write the report as a standalone HTML file."""
+    Path(path).parent.mkdir(parents=True, exist_ok=True)
+    snapshot.save_html(path)
