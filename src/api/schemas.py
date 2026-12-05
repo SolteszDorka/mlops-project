@@ -28,3 +28,16 @@ class TrainResponse(BaseModel):
     metrics: dict[str, float] = Field(description="Holdout metrics logged on the run")
     model_version: int = Field(description="Registered model version created by this run")
     promoted: bool = Field(description="True if this version became the champion")
+
+
+class PredictRequest(BaseModel):
+    """One or more raw records, keyed by the dataset's feature columns."""
+
+    records: list[dict[str, Any]] = Field(min_length=1, description="Records with the dataset's feature columns")
+
+
+class PredictResponse(BaseModel):
+    """Predictions in request order and the model version that produced them."""
+
+    predictions: list[Any]
+    model_version: int
