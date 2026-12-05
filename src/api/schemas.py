@@ -33,6 +33,14 @@ class TrainResponse(BaseModel):
 class PredictRequest(BaseModel):
     """One or more raw records, keyed by the dataset's feature columns."""
 
+    model_config = {
+        "json_schema_extra": {
+            "examples": [{"records": [
+                {"Pclass": 3, "Sex": "male", "Age": 22.0, "SibSp": 1, "Parch": 0, "Fare": 7.25, "Embarked": "S"},
+            ]}],
+        },
+    }
+
     records: list[dict[str, Any]] = Field(
         min_length=1, max_length=1000, description="1-1000 records with the dataset's feature columns",
     )
