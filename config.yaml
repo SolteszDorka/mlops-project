@@ -18,3 +18,4 @@ mlflow:
   tracking_uri: sqlite:///mlflow.db
 paths:
   request_db: logs/requests.db
+  drift_report: reports/drift_report.html

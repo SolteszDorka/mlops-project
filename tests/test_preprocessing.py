@@ -30,6 +30,7 @@ def _cfg(tmp_path: Path, raw: Path) -> Config:
         model=ModelConfig("m", "random_forest", "f1", True, {}),
         mlflow=MlflowConfig("e", "sqlite:///x.db"),
         request_db="r.db",
+        drift_report="d.html",
     )
 
 

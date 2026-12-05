@@ -65,7 +65,7 @@ def read_predictions(path: str) -> pd.DataFrame:
     with closing(connect(path)) as conn:
         rows = conn.execute("SELECT ts, input, prediction, model_version FROM predictions ORDER BY id").fetchall()
     if not rows:
-        return pd.DataFrame(columns=["ts", "prediction", "model_version"])
+        return pd.DataFrame({"ts": [], "prediction": [], "model_version": []})
     features = pd.DataFrame([json.loads(r[1]) for r in rows])
     meta = pd.DataFrame({
         "ts": [r[0] for r in rows],
