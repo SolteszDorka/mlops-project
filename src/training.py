@@ -9,6 +9,7 @@ import pandas as pd
 from sklearn.base import BaseEstimator
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import accuracy_score, f1_score, precision_score, recall_score
 from sklearn.pipeline import Pipeline
 
 from src.config import Config, load_config
@@ -43,6 +44,16 @@ def build_pipeline(cfg: Config, train_df: pd.DataFrame, params: dict[str, Any] |
     ])
 
 
+def compute_metrics(y_true: pd.Series, y_pred: Any) -> dict[str, float]:
+    """Classification metrics (weighted averages, so multiclass targets work too)."""
+    return {
+        "accuracy": float(accuracy_score(y_true, y_pred)),
+        "f1": float(f1_score(y_true, y_pred, average="weighted", zero_division=0)),
+        "precision": float(precision_score(y_true, y_pred, average="weighted", zero_division=0)),
+        "recall": float(recall_score(y_true, y_pred, average="weighted", zero_division=0)),
+    }
+
+
 @dataclass(frozen=True)
 class TrainResult:
     """Outcome of one training run."""
@@ -58,7 +69,7 @@ def load_split(cfg: Config) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def train(cfg: Config, params: dict[str, Any] | None = None) -> TrainResult:
-    """Fit the pipeline inside one MLflow run and log its parameters."""
+    """Fit the pipeline inside one MLflow run; log parameters and holdout metrics."""
     setup_mlflow(cfg)
     train_df, test_df = load_split(cfg)
     target = cfg.data.target
@@ -72,4 +83,8 @@ def train(cfg: Config, params: dict[str, Any] | None = None) -> TrainResult:
             **merged_params(cfg, params),
         })
         pipeline.fit(train_df.drop(columns=[target]), train_df[target])
-        return TrainResult(run_id=run.info.run_id, metrics={})
+        metrics = compute_metrics(test_df[target], pipeline.predict(test_df.drop(columns=[target])))
+        if cfg.model.primary_metric not in metrics:
+            raise ValueError(f"primary_metric '{cfg.model.primary_metric}' not in {sorted(metrics)}")
+        mlflow.log_metrics(metrics)
+        return TrainResult(run_id=run.info.run_id, metrics=metrics)
