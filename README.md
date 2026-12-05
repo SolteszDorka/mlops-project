@@ -121,7 +121,7 @@ curl -X POST localhost:8000/predict -H 'content-type: application/json' \
 ## MI-használat
 
 A projekt kódját, teszteit, CI-konfigurációját és dokumentációját MI-kódoló asszisztens írta a csapat utasításai
-alapján. Az eszköz neve beadás előtt kitöltendő: **[eszköz neve]**. Az asszisztens futtatta a teszteket, a lintert,
+alapján. A használt eszköz: **Claude Code**. Az asszisztens futtatta a teszteket, a lintert,
 a típusellenőrzést és a `docker compose up` folyamatot, a screenshotokat a `scripts/take_screenshots.py` készítette.
 A pull request review-k szövegét is az asszisztens fogalmazta; a review-kat a másik GitHub-fiókból, a fiók
 tulajdonosának megbízásából küldte be, a megjegyzések a kód tényleges olvasásán alapulnak.
