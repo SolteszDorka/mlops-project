@@ -1,0 +1,23 @@
+schema: '2.0'
+stages:
+  preprocess:
+    cmd: python -m src.preprocessing
+    deps:
+    - path: config.yaml
+      hash: md5
+      md5: b5ad6994fe9e7909d57774e7318b1b4a
+      size: 398
+    - path: data/raw/dataset.csv
+      hash: md5
+      md5: 61fdd54abdbf6a85b778e937122e1194
+      size: 60302
+    - path: src/preprocessing.py
+      hash: md5
+      md5: 066c4ddeeb10843da69845faa14e1a01
+      size: 3529
+    outs:
+    - path: data/processed
+      hash: md5
+      md5: 35bc734ea3d56285bbe62cdd933a66ff.dir
+      size: 24125
+      nfiles: 2
