@@ -7,6 +7,9 @@ from pathlib import Path
 from typing import Any
 
 import pandas as pd
+from mlflow import MlflowClient
+
+from src.config import Config
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS train_requests (
@@ -76,3 +79,14 @@ def read_train_requests(path: str) -> pd.DataFrame:
     """Logged train requests as a DataFrame (params and result stay JSON strings)."""
     with closing(connect(path)) as conn:
         return pd.read_sql_query("SELECT id, ts, params, run_id, result FROM train_requests ORDER BY id", conn)
+
+
+def log_predictions_artifact(
+    cfg: Config, model_version: int, records: list[dict[str, Any]], predictions: list[Any],
+) -> None:
+    """Attach a predict request as a JSON artifact to the training run of the model version that answered it."""
+    client = MlflowClient(cfg.mlflow.tracking_uri)
+    run_id = client.get_model_version(cfg.model.name, str(model_version)).run_id
+    if run_id:
+        payload = {"records": records, "predictions": predictions, "model_version": model_version}
+        client.log_dict(run_id, payload, f"predict_logs/{_now().replace(':', '-')}.json")
