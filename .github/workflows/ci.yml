@@ -15,6 +15,8 @@ jobs:
           cache: pip
           cache-dependency-path: requirements*.txt
       - run: pip install -r requirements-dev.txt
+      - name: pre-commit
+        run: pre-commit run --all-files
       - name: flake8
         run: flake8 --max-line-length 120
       - name: pyright
