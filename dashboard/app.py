@@ -27,7 +27,8 @@ else:
 st.header("Data drift")
 if st.button("Report generálása"):
     try:
-        summary = generate_report(cfg)
+        with st.spinner("Evidently report készítése..."):
+            summary = generate_report(cfg)
     except NotEnoughDataError as exc:
         st.warning(f"Nincs elég logolt adat a drift számításhoz: {exc}")
     else:
