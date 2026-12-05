@@ -124,3 +124,10 @@ def test_replace_keeps_config_frozen(tmp_path: Path) -> None:
     assert replace(cfg, request_db="z").request_db == "z"
     with pytest.raises(AttributeError):
         setattr(cfg, "request_db", "z")
+
+
+def test_all_unique_float_column_is_kept(df: pd.DataFrame) -> None:
+    """A continuous measurement with no repeated value is not mistaken for an ID."""
+    df["weight"] = [50.0 + i * 0.37 for i in range(len(df))]
+    assert "weight" in pp.clean_data(df, "y").columns
+    assert "id" not in pp.clean_data(df, "y").columns
