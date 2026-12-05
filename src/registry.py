@@ -25,3 +25,12 @@ def get_champion(cfg: Config) -> ModelVersion | None:
         if exc.error_code == mlflow.protos.databricks_pb2.ErrorCode.Name(RESOURCE_DOES_NOT_EXIST):
             return None
         raise
+
+
+def version_metric(cfg: Config, version: ModelVersion) -> float:
+    """Primary (holdout) metric that the version's training run logged."""
+    run_id = version.run_id
+    if run_id is None:
+        raise ValueError(f"model version {version.version} has no source run")
+    client = MlflowClient(cfg.mlflow.tracking_uri, cfg.mlflow.tracking_uri)
+    return client.get_run(run_id).data.metrics[cfg.model.primary_metric]
