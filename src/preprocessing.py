@@ -1,5 +1,7 @@
 """Pure preprocessing functions: DataFrame in, DataFrame out."""
 import pandas as pd
+from sklearn.compose import ColumnTransformer
+from sklearn.impute import SimpleImputer
 
 
 def load_data(path: str) -> pd.DataFrame:
@@ -25,3 +27,10 @@ def clean_data(df: pd.DataFrame, target: str) -> pd.DataFrame:
         raise ValueError(f"no rows with a value in target column '{target}'")
     unusable = [c for c in df.columns if c != target and _is_unusable(df[c])]
     return df.drop(columns=unusable).reset_index(drop=True)
+
+
+def build_preprocessor(df: pd.DataFrame, target: str) -> ColumnTransformer:
+    """Build the (unfitted) feature transformer; imputes missing values, per column type."""
+    features = df.drop(columns=[target])
+    numeric = features.select_dtypes(include="number").columns.tolist()
+    return ColumnTransformer([("num", SimpleImputer(strategy="median"), numeric)])
