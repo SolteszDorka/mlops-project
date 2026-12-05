@@ -13,3 +13,5 @@ jobs:
         with:
           python-version: "3.11"
       - run: pip install -r requirements-dev.txt
+      - name: flake8
+        run: flake8 --max-line-length 120
