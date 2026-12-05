@@ -54,3 +54,19 @@ def test_equal_metric_is_promoted() -> None:
     assert not registry.is_at_least_as_good(0.7, 0.8, True)
     assert registry.is_at_least_as_good(0.2, 0.3, False)
     assert not registry.is_at_least_as_good(0.4, 0.3, False)
+
+
+def test_get_champion_reraises_unexpected_errors(cfg: Config, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Only 'does not exist' means no champion; other registry errors surface."""
+    def boom(*_: object) -> None:
+        raise MlflowException("registry down")
+    monkeypatch.setattr(MlflowClient, "get_model_version_by_alias", boom)
+    with pytest.raises(MlflowException, match="registry down"):
+        registry.get_champion(cfg)
+
+
+def test_version_metric_needs_source_run(cfg: Config) -> None:
+    """A version without a source run cannot be compared."""
+    orphan = ModelVersion(name="m", version="1", creation_timestamp=0)
+    with pytest.raises(ValueError, match="no source run"):
+        registry.version_metric(cfg, orphan)
