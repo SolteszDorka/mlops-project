@@ -4,7 +4,7 @@ from dataclasses import dataclass
 import mlflow
 from mlflow import MlflowClient
 from mlflow.exceptions import MlflowException
-from mlflow.protos.databricks_pb2 import RESOURCE_DOES_NOT_EXIST, ErrorCode
+from mlflow.protos.databricks_pb2 import INVALID_PARAMETER_VALUE, RESOURCE_DOES_NOT_EXIST, ErrorCode
 from mlflow.entities.model_registry import ModelVersion
 
 from src.config import Config
@@ -34,7 +34,9 @@ def get_champion(cfg: Config) -> ModelVersion | None:
     try:
         return client.get_model_version_by_alias(cfg.model.name, CHAMPION_ALIAS)
     except MlflowException as exc:
-        if exc.error_code == ErrorCode.Name(RESOURCE_DOES_NOT_EXIST):
+        missing = {ErrorCode.Name(RESOURCE_DOES_NOT_EXIST), ErrorCode.Name(INVALID_PARAMETER_VALUE)}
+        # MLflow: missing alias = INVALID_PARAMETER_VALUE "not found"; missing model = RESOURCE_DOES_NOT_EXIST
+        if exc.error_code in missing and "not found" in str(exc).lower():
             return None
         raise
 
