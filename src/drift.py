@@ -65,4 +65,16 @@ def generate_report(cfg: Config) -> dict[str, Any]:
         raise NotEnoughDataError(f"need at least {MIN_ROWS} logged predictions, found {len(current)}")
     snapshot = build_report(load_reference(cfg), current)
     save_html(snapshot, cfg.drift_report)
+    log_report_artifact(cfg)
     return drift_summary(snapshot)
+
+
+def log_report_artifact(cfg: Config) -> None:
+    """Attach the HTML report to the champion's MLflow run (drift/ folder); never fails the caller."""
+    champion = get_champion(cfg)
+    if champion is None or champion.run_id is None:
+        return
+    try:
+        MlflowClient(cfg.mlflow.tracking_uri).log_artifact(champion.run_id, cfg.drift_report, "drift")
+    except MlflowException:
+        logger.warning("could not log drift report to MLflow", exc_info=True)
