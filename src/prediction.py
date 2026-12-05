@@ -6,7 +6,7 @@ import pandas as pd
 from mlflow.sklearn import load_model
 
 from src.config import Config
-from src.registry import CHAMPION_ALIAS, get_champion
+from src.registry import get_champion
 
 
 class NoChampionError(RuntimeError):
@@ -17,7 +17,7 @@ _cache: dict[tuple[str, int], Any] = {}
 
 
 def load_champion(cfg: Config) -> tuple[Any, int]:
-    """Load models:/<name>@champion (cached per version) and return it with its version number."""
+    """Resolve the champion alias and load that exact version (cached per version), with its number."""
     champion = get_champion(cfg)
     if champion is None:
         raise NoChampionError("no champion model yet: call POST /train or wait for the bootstrap job")
@@ -25,7 +25,8 @@ def load_champion(cfg: Config) -> tuple[Any, int]:
     key = (cfg.mlflow.tracking_uri + cfg.model.name, version)
     if key not in _cache:
         mlflow.set_tracking_uri(cfg.mlflow.tracking_uri)
-        _cache[key] = load_model(f"models:/{cfg.model.name}@{CHAMPION_ALIAS}")
+        # load the version the alias pointed to, not the alias again: /train may move it in between
+        _cache[key] = load_model(f"models:/{cfg.model.name}/{version}")
     return _cache[key], version
 
 
