@@ -5,3 +5,23 @@ import pandas as pd
 def load_data(path: str) -> pd.DataFrame:
     """Read the raw CSV file into a DataFrame."""
     return pd.read_csv(path)
+
+
+MAX_MISSING_RATIO = 0.5
+MAX_UNIQUE_RATIO = 0.5
+
+
+def _is_unusable(col: pd.Series) -> bool:
+    """True for columns that carry no signal: mostly missing, ID-like or free text."""
+    if col.isna().mean() > MAX_MISSING_RATIO or col.nunique() == len(col):
+        return True
+    return not pd.api.types.is_numeric_dtype(col) and col.nunique() / len(col) > MAX_UNIQUE_RATIO
+
+
+def clean_data(df: pd.DataFrame, target: str) -> pd.DataFrame:
+    """Drop rows without target, duplicate rows and unusable feature columns."""
+    df = df.dropna(subset=[target]).drop_duplicates()
+    if df.empty:
+        raise ValueError(f"no rows with a value in target column '{target}'")
+    unusable = [c for c in df.columns if c != target and _is_unusable(df[c])]
+    return df.drop(columns=unusable).reset_index(drop=True)
