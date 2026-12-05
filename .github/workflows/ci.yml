@@ -34,3 +34,13 @@ jobs:
         with:
           name: coverage-xml
           path: coverage.xml
+
+  docker:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        dockerfile: [mlflow, api]
+    steps:
+      - uses: actions/checkout@v4
+      - name: build ${{ matrix.dockerfile }} image
+        run: docker build -f docker/${{ matrix.dockerfile }}.Dockerfile -t mlops-${{ matrix.dockerfile }} .
