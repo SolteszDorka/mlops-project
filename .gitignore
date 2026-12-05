@@ -8,6 +8,3 @@ htmlcov/
 mlruns/
 mlflow.db
 logs/
-data/raw/dataset.csv
-data/processed/*
-!data/processed/.gitkeep
