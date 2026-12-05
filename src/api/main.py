@@ -4,8 +4,9 @@ from functools import lru_cache
 from fastapi import Depends, FastAPI, HTTPException
 from mlflow import MlflowClient
 
-from src.api.schemas import HealthResponse, TrainRequest, TrainResponse
+from src.api.schemas import HealthResponse, PredictRequest, PredictResponse, TrainRequest, TrainResponse
 from src.config import Config, load_config
+from src.prediction import predict
 from src.registry import get_champion, register_and_promote
 from src.training import train
 
@@ -52,3 +53,10 @@ def train_endpoint(request: TrainRequest | None = None, cfg: Config = Depends(ge
     client.log_dict(result.run_id, request.model_dump(), "train_request.json")
     client.log_dict(result.run_id, response.model_dump(), "train_response.json")
     return response
+
+
+@app.post("/predict", response_model=PredictResponse, summary="Predict with the champion model")
+def predict_endpoint(request: PredictRequest, cfg: Config = Depends(get_config)) -> PredictResponse:
+    """Predict for one or more records using the current champion model."""
+    predictions, version = predict(cfg, request.records)
+    return PredictResponse(predictions=predictions, model_version=version)

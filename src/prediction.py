@@ -2,6 +2,7 @@
 from typing import Any
 
 import mlflow
+import pandas as pd
 from mlflow.sklearn import load_model
 
 from src.config import Config
@@ -19,3 +20,10 @@ def load_champion(cfg: Config) -> tuple[Any, int]:
         raise NoChampionError("no champion model yet: call POST /train or wait for the bootstrap job")
     mlflow.set_tracking_uri(cfg.mlflow.tracking_uri)
     return load_model(f"models:/{cfg.model.name}@{CHAMPION_ALIAS}"), int(champion.version)
+
+
+def predict(cfg: Config, records: list[dict[str, Any]]) -> tuple[list[Any], int]:
+    """Predict for raw records with the champion pipeline; returns predictions and model version."""
+    model, version = load_champion(cfg)
+    predictions = model.predict(pd.DataFrame(records))
+    return predictions.tolist(), version
