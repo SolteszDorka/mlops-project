@@ -95,3 +95,31 @@ def test_run_uses_default_config(tmp_path: Path, df: pd.DataFrame, monkeypatch: 
     monkeypatch.setattr(pp, "load_config", lambda: cfg)
     pp.run()
     assert (tmp_path / "out" / "train.csv").exists()
+
+
+def test_clean_raises_when_no_target_values(df: pd.DataFrame) -> None:
+    """All-NaN target is a hard error, not an empty frame."""
+    df["y"] = np.nan
+    with pytest.raises(ValueError, match="no rows"):
+        pp.clean_data(df, "y")
+
+
+def test_split_without_stratify_for_continuous_target(df: pd.DataFrame) -> None:
+    """A many-valued (regression) target is split without stratification."""
+    df["y"] = np.arange(len(df), dtype=float)
+    train, test = pp.split_data(df, "y", 0.25, 1)
+    assert len(train) + len(test) == len(df)
+
+
+def test_save_processed_creates_directory(tmp_path: Path, df: pd.DataFrame) -> None:
+    """Missing output directory is created."""
+    pp.save_processed(df, df, str(tmp_path / "a" / "b"))
+    assert (tmp_path / "a" / "b" / "test.csv").exists()
+
+
+def test_replace_keeps_config_frozen(tmp_path: Path) -> None:
+    """Config is immutable; dataclasses.replace builds a modified copy."""
+    cfg = _cfg(tmp_path, tmp_path / "x.csv")
+    assert replace(cfg, request_db="z").request_db == "z"
+    with pytest.raises(AttributeError):
+        setattr(cfg, "request_db", "z")
