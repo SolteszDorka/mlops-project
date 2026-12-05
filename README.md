@@ -104,3 +104,16 @@ curl -X POST localhost:8000/predict -H 'content-type: application/json' \
 - Drift szimulálása: `python -m scripts.simulate_traffic` (kb. 300 kérés eltolt értékekkel), majd a dashboardon
   a **Report generálása** gomb.
 
+## Screenshotok
+
+| | |
+|---|---|
+| ![predict](docs/screenshots/api_predict_swagger.png) | ![train](docs/screenshots/api_train_swagger.png) |
+| ![experiments](docs/screenshots/mlflow_experiments.png) | ![run](docs/screenshots/mlflow_run.png) |
+| ![registry](docs/screenshots/mlflow_registry.png) | ![evidently](docs/screenshots/streamlit_evidently.png) |
+| ![compose](docs/screenshots/docker_compose_ps.png) | ![ci](docs/screenshots/github_actions.png) |
+
+Újragenerálás futó `docker compose up` mellett: `pip install playwright && playwright install chromium`, majd
+`python -m scripts.take_screenshots`. A `docker_compose_ps.png` a `docker compose ps` kimenetéből készült kép
+(`docs/screenshots/docker_compose_ps.txt`), a `github_actions.png` a publikus Actions oldal képernyőképe.
+
