@@ -7,3 +7,9 @@ stages:
       - config.yaml
     outs:
       - data/processed
+  train:
+    cmd: python -m src.training
+    deps:
+      - src/training.py
+      - data/processed
+      - config.yaml
