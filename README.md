@@ -48,3 +48,40 @@ src/api/              FastAPI app és Pydantic sémák
 dashboard/app.py      Streamlit (vékony réteg)
 ```
 
+## Telepítés és indítás
+
+```
+git clone https://github.com/SolteszDorka/mlops-project.git
+cd mlops-project
+cp .env.example .env
+docker compose up --build
+```
+
+Ha minden `healthy`, a `/predict` azonnal működik (a bootstrap betanította az első modellt; ha a nyers CSV nincs
+meg, a `data.raw_url`-ről letölti). MLflow: http://localhost:5000, Swagger: http://localhost:8000/docs,
+dashboard: http://localhost:8501.
+
+### Saját GitHub PAT beállítása (mindenki a sajátját)
+
+1. GitHub → Settings → Developer settings → Fine-grained personal access tokens → Generate new token.
+   Repository access: csak ez a repo. Jogosultságok: Contents, Pull requests, Workflows (Read and write), Metadata (Read).
+2. `cp .env.example .env`, majd a `.env`-be: `GH_TOKEN=<saját token>`. A `gh` CLI automatikusan használja.
+3. Git identitás repo szinten: `git config user.name "..."` és `git config user.email "..."`.
+4. `make whoami` kiírja a bejelentkezett GitHub-felhasználót és a git e-mailt; munka előtt ellenőrizd.
+5. A `.env` a `.gitignore`-ban van, a pre-commit gitleaks hook megakadályozza, hogy token kerüljön commitba.
+
+### Fejlesztői környezet
+
+```
+python -m venv .venv && source .venv/bin/activate     # Python 3.11
+pip install -r requirements-dev.txt
+pre-commit install
+make test      # pytest + coverage (küszöb 95%)
+make lint      # flake8 + pyright
+dvc pull       # nyers dataset a DVC remote-ból (ha elérhető)
+dvc repro      # preprocess -> train
+```
+
+A DVC remote egy lokális mappa a repo mellett (`../dvc-storage`). Tiszta klónon ez nincs meg, ezért a bootstrap
+a `data.raw_url`-ről is be tudja tölteni az adatot.
+
