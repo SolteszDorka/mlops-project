@@ -24,7 +24,10 @@ MAX_UNIQUE_RATIO = 0.5
 def _is_unusable(col: pd.Series) -> bool:
     """True for columns that carry no signal: mostly missing, ID-like or free text."""
     n_unique = int(col.nunique())
-    if float(col.isna().mean()) > MAX_MISSING_RATIO or n_unique == len(col):
+    if float(col.isna().mean()) > MAX_MISSING_RATIO:
+        return True
+    # all-unique integers or strings are IDs; all-unique floats are usually real measurements
+    if n_unique == len(col) and not pd.api.types.is_float_dtype(col):
         return True
     return not pd.api.types.is_numeric_dtype(col) and n_unique / len(col) > MAX_UNIQUE_RATIO
 
