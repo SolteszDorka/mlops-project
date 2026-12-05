@@ -1,13 +1,25 @@
 """Model registry: register runs and promote the champion alias only on improvement."""
+from dataclasses import dataclass
+
 import mlflow
 from mlflow import MlflowClient
 from mlflow.exceptions import MlflowException
-from mlflow.protos.databricks_pb2 import RESOURCE_DOES_NOT_EXIST
+from mlflow.protos.databricks_pb2 import RESOURCE_DOES_NOT_EXIST, ErrorCode
 from mlflow.entities.model_registry import ModelVersion
 
 from src.config import Config
 
 CHAMPION_ALIAS = "champion"
+
+
+@dataclass(frozen=True)
+class Promotion:
+    """Result of a champion/challenger decision."""
+
+    version: int
+    promoted: bool
+    challenger_metric: float
+    champion_metric: float | None
 
 
 def register_model(cfg: Config, model_uri: str) -> ModelVersion:
@@ -22,7 +34,7 @@ def get_champion(cfg: Config) -> ModelVersion | None:
     try:
         return client.get_model_version_by_alias(cfg.model.name, CHAMPION_ALIAS)
     except MlflowException as exc:
-        if exc.error_code == mlflow.protos.databricks_pb2.ErrorCode.Name(RESOURCE_DOES_NOT_EXIST):
+        if exc.error_code == ErrorCode.Name(RESOURCE_DOES_NOT_EXIST):
             return None
         raise
 
@@ -39,3 +51,30 @@ def version_metric(cfg: Config, version: ModelVersion) -> float:
 def is_at_least_as_good(challenger: float, champion: float, greater_is_better: bool) -> bool:
     """True when the challenger metric is equal to or better than the champion's."""
     return challenger >= champion if greater_is_better else challenger <= champion
+
+
+def promote_if_better(cfg: Config, version: ModelVersion) -> Promotion:
+    """Move the champion alias to `version` only if it is at least as good; tag the run either way."""
+    client = MlflowClient(cfg.mlflow.tracking_uri, cfg.mlflow.tracking_uri)
+    champion = get_champion(cfg)
+    challenger_metric = version_metric(cfg, version)
+    champion_metric = version_metric(cfg, champion) if champion else None
+    promoted = champion_metric is None or is_at_least_as_good(
+        challenger_metric, champion_metric, cfg.model.greater_is_better,
+    )
+    if promoted:
+        client.set_registered_model_alias(cfg.model.name, CHAMPION_ALIAS, version.version)
+    if version.run_id:
+        tags = {
+            "promotion": "accepted" if promoted else "rejected",
+            "promotion_challenger_metric": str(challenger_metric),
+            "promotion_champion_metric": str(champion_metric),
+        }
+        for key, value in tags.items():
+            client.set_tag(version.run_id, key, value)
+    return Promotion(int(version.version), promoted, challenger_metric, champion_metric)
+
+
+def register_and_promote(cfg: Config, model_uri: str) -> Promotion:
+    """Register the model URI as a new version and run the champion/challenger decision."""
+    return promote_if_better(cfg, register_model(cfg, model_uri))
