@@ -1,5 +1,7 @@
 """Training: sklearn Pipeline, MLflow run with params, metrics, model and artifacts."""
 from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 import mlflow
@@ -9,7 +11,7 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import Pipeline
 
-from src.config import Config
+from src.config import Config, load_config
 from src.preprocessing import build_preprocessor
 
 MODELS: dict[str, Callable[..., BaseEstimator]] = {
@@ -39,3 +41,35 @@ def build_pipeline(cfg: Config, train_df: pd.DataFrame, params: dict[str, Any] |
         ("preprocess", build_preprocessor(train_df, cfg.data.target)),
         ("model", model),
     ])
+
+
+@dataclass(frozen=True)
+class TrainResult:
+    """Outcome of one training run."""
+
+    run_id: str
+    metrics: dict[str, float]
+
+
+def load_split(cfg: Config) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Read the processed train and holdout test CSVs."""
+    folder = Path(cfg.data.processed_dir)
+    return pd.read_csv(folder / "train.csv"), pd.read_csv(folder / "test.csv")
+
+
+def train(cfg: Config, params: dict[str, Any] | None = None) -> TrainResult:
+    """Fit the pipeline inside one MLflow run and log its parameters."""
+    setup_mlflow(cfg)
+    train_df, test_df = load_split(cfg)
+    target = cfg.data.target
+    pipeline = build_pipeline(cfg, train_df, params)
+    with mlflow.start_run() as run:
+        mlflow.log_params({
+            "model_type": cfg.model.type,
+            "seed": cfg.data.seed,
+            "n_train": len(train_df),
+            "n_test": len(test_df),
+            **merged_params(cfg, params),
+        })
+        pipeline.fit(train_df.drop(columns=[target]), train_df[target])
+        return TrainResult(run_id=run.info.run_id, metrics={})
