@@ -1,4 +1,5 @@
 """Data drift: training data (reference) vs. logged predict requests (current)."""
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -6,11 +7,20 @@ import pandas as pd
 from evidently import Report
 from evidently.core.report import Snapshot
 from evidently.presets import DataDriftPreset
+from mlflow import MlflowClient
+from mlflow.exceptions import MlflowException
 
 from src.config import Config
+from src.registry import get_champion
 from src.request_log import read_predictions
 
 LOG_COLUMNS = ["ts", "prediction", "model_version"]
+MIN_ROWS = 30  # fewer logged requests make the drift tests meaningless
+logger = logging.getLogger(__name__)
+
+
+class NotEnoughDataError(ValueError):
+    """Raised when too few predict requests are logged to compare with the training data."""
 
 
 def load_reference(cfg: Config) -> pd.DataFrame:
@@ -27,7 +37,7 @@ def load_current(cfg: Config) -> pd.DataFrame:
 def build_report(reference: pd.DataFrame, current: pd.DataFrame) -> Snapshot:
     """Run the Evidently DataDriftPreset on the columns both frames share."""
     columns = [c for c in reference.columns if c in current.columns]
-    return Report([DataDriftPreset()]).run(current[columns], reference[columns])
+    return Report([DataDriftPreset()]).run(current.filter(items=columns), reference.filter(items=columns))
 
 
 def save_html(snapshot: Snapshot, path: str) -> None:
@@ -46,3 +56,13 @@ def drift_summary(snapshot: Snapshot) -> dict[str, Any]:
         elif config["type"].endswith("ValueDrift"):
             summary["columns"][config["column"]] = {"score": float(value), "method": config["method"]}
     return summary
+
+
+def generate_report(cfg: Config) -> dict[str, Any]:
+    """Compare logged requests with the training data, write the HTML report and return the summary."""
+    current = load_current(cfg)
+    if len(current) < MIN_ROWS:
+        raise NotEnoughDataError(f"need at least {MIN_ROWS} logged predictions, found {len(current)}")
+    snapshot = build_report(load_reference(cfg), current)
+    save_html(snapshot, cfg.drift_report)
+    return drift_summary(snapshot)
