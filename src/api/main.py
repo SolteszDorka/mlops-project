@@ -1,4 +1,4 @@
-"""FastAPI application: health and training endpoints."""
+"""FastAPI application: /health, /train and /predict."""
 import logging
 from functools import lru_cache
 
