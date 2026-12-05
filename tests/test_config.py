@@ -27,6 +27,7 @@ def test_load_values(cfg_file: str, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("REQUEST_DB", raising=False)
     cfg = load_config(cfg_file)
     assert cfg.data.target == "y"
+    assert cfg.data.raw_url is None
     assert cfg.model.params == {"n_estimators": 5}
     assert cfg.mlflow.tracking_uri == "sqlite:///x.db"
     assert cfg.request_db == "r.db"
