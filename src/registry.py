@@ -34,3 +34,8 @@ def version_metric(cfg: Config, version: ModelVersion) -> float:
         raise ValueError(f"model version {version.version} has no source run")
     client = MlflowClient(cfg.mlflow.tracking_uri, cfg.mlflow.tracking_uri)
     return client.get_run(run_id).data.metrics[cfg.model.primary_metric]
+
+
+def is_at_least_as_good(challenger: float, champion: float, greater_is_better: bool) -> bool:
+    """True when the challenger metric is equal to or better than the champion's."""
+    return challenger >= champion if greater_is_better else challenger <= champion
