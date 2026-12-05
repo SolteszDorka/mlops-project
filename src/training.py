@@ -7,9 +7,9 @@ from typing import Any
 import matplotlib
 import matplotlib.pyplot as plt
 import mlflow
-import mlflow.sklearn
 import pandas as pd
 from mlflow.models import infer_signature
+from mlflow.sklearn import log_model
 from sklearn.base import BaseEstimator
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
@@ -50,13 +50,13 @@ def build_pipeline(cfg: Config, train_df: pd.DataFrame, params: dict[str, Any] |
     ])
 
 
-def compute_metrics(y_true: pd.Series, y_pred: Any) -> dict[str, float]:
+def compute_metrics(y_true: Any, y_pred: Any) -> dict[str, float]:
     """Classification metrics (weighted averages, so multiclass targets work too)."""
     return {
         "accuracy": float(accuracy_score(y_true, y_pred)),
-        "f1": float(f1_score(y_true, y_pred, average="weighted", zero_division=0)),
-        "precision": float(precision_score(y_true, y_pred, average="weighted", zero_division=0)),
-        "recall": float(recall_score(y_true, y_pred, average="weighted", zero_division=0)),
+        "f1": float(f1_score(y_true, y_pred, average="weighted")),
+        "precision": float(precision_score(y_true, y_pred, average="weighted")),
+        "recall": float(recall_score(y_true, y_pred, average="weighted")),
     }
 
 
@@ -101,10 +101,15 @@ def train(cfg: Config, params: dict[str, Any] | None = None) -> TrainResult:
         mlflow.log_figure(figure, "confusion_matrix.png")
         plt.close(figure)
         mlflow.log_dict(asdict(cfg), "config.json")
-        info = mlflow.sklearn.log_model(
+        info = log_model(
             pipeline,
             name="model",
             signature=infer_signature(test_x, predictions),
             input_example=features.head(5),
+            serialization_format="cloudpickle",  # skops refuses tree models; we only load our own artifacts
         )
         return TrainResult(run_id=run.info.run_id, model_uri=info.model_uri, metrics=metrics)
+
+
+if __name__ == "__main__":
+    print(train(load_config()))
