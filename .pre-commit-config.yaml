@@ -18,3 +18,9 @@ repos:
         language: system
         types: [python]
         pass_filenames: false
+      - id: pytest-fast
+        name: pytest (fast subset, no MLflow)
+        entry: pytest -q -x tests/test_config.py tests/test_preprocessing.py
+        language: system
+        pass_filenames: false
+        types: [python]
