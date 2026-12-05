@@ -1,5 +1,6 @@
 """Data drift: training data (reference) vs. logged predict requests (current)."""
 from pathlib import Path
+from typing import Any
 
 import pandas as pd
 from evidently import Report
@@ -33,3 +34,15 @@ def save_html(snapshot: Snapshot, path: str) -> None:
     """Write the report as a standalone HTML file."""
     Path(path).parent.mkdir(parents=True, exist_ok=True)
     snapshot.save_html(path)
+
+
+def drift_summary(snapshot: Snapshot) -> dict[str, Any]:
+    """Plain dict: drifted column count/share and the drift score per column."""
+    summary: dict[str, Any] = {"drifted_columns": 0, "share": 0.0, "columns": {}}
+    for metric in snapshot.dict()["metrics"]:
+        config, value = metric["config"], metric["value"]
+        if config["type"].endswith("DriftedColumnsCount"):
+            summary["drifted_columns"], summary["share"] = int(value["count"]), float(value["share"])
+        elif config["type"].endswith("ValueDrift"):
+            summary["columns"][config["column"]] = {"score": float(value), "method": config["method"]}
+    return summary
