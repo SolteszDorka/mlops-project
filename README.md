@@ -127,3 +127,20 @@ tulajdonosának megbízásából küldte be, a megjegyzések a kód tényleges o
 Kézi ellenőrzés (a csapatnak beadás előtt végig kell csinálnia és itt rögzítenie): a rendszer indítása tiszta
 klónból, a champion/challenger viselkedés kipróbálása az MLflow felületén, a drift report átnézése.
 
+## Ismert hibák és vállalt technikai adósság
+
+- **Review-k:** a branchek PR-ekkel és merge committal kerültek be, de az első kilenc PR (#1–#9) review-ja a
+  merge után lett beküldve, nem előtte. A branch protection (1 jóváhagyás, zöld CI) a #10 PR-tól él, a repo
+  tulajdonosa megkerülheti.
+- **Champion metrika elavulhat:** az összehasonlítás a champion tanításkor logolt metrikáját használja; ha a
+  holdout halmaz változik, újra kell tanítani.
+- **Versenyhelyzet:** két egyidejű `/train` ugyanarra az aliasra versenyezhet; a `/train` szinkron, a tanítás idejére
+  lefoglal egy workert. A predict cache kulcsa a champion verziója, de a modell az alias alapján töltődik be.
+- **Modellformátum:** a modell cloudpickle-lel mentődik (a skops elutasítja a fa modelleket); csak a saját,
+  megbízható MLflow szerverről szabad betölteni.
+- **Csak osztályozás:** a metrikák és a stratifikált split osztályozásra készültek.
+- **Függőségek:** az Evidently 0.7 nem importálható pandas 3-mal, ezért `pandas==2.3.3`; a pinek Python 3.11-re
+  (`numpy==2.4.6`) készültek.
+- **Drift küszöb:** legalább 30 logolt predikció kell a reporthoz (`MIN_ROWS`).
+- **DVC remote:** lokális mappa, CI-ban és tiszta klónon nem elérhető (a `data.raw_url` tartalék).
+- **Airflow és Pyright strict (opcionális +5%)** nincs megvalósítva.
