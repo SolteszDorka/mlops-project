@@ -18,6 +18,7 @@ class DataConfig:
     target: str
     test_size: float
     seed: int
+    raw_url: str | None = None
 
 
 @dataclass(frozen=True)
