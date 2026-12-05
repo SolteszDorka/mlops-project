@@ -59,7 +59,7 @@ def train_endpoint(request: TrainRequest | None = None, cfg: Config = Depends(ge
     "/predict",
     response_model=PredictResponse,
     summary="Predict with the champion model",
-    responses={503: {"description": "No champion model yet"}},
+    responses={503: {"description": "No champion model yet"}, 422: {"description": "Invalid or incomplete records"}},
 )
 def predict_endpoint(request: PredictRequest, cfg: Config = Depends(get_config)) -> PredictResponse:
     """Predict for one or more records using the current champion model."""
@@ -67,4 +67,6 @@ def predict_endpoint(request: PredictRequest, cfg: Config = Depends(get_config))
         predictions, version = predict(cfg, request.records)
     except NoChampionError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except ValueError as exc:  # sklearn raises ValueError for missing columns
+        raise HTTPException(status_code=422, detail=f"invalid records: {exc}") from exc
     return PredictResponse(predictions=predictions, model_version=version)

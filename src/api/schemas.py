@@ -33,7 +33,9 @@ class TrainResponse(BaseModel):
 class PredictRequest(BaseModel):
     """One or more raw records, keyed by the dataset's feature columns."""
 
-    records: list[dict[str, Any]] = Field(min_length=1, description="Records with the dataset's feature columns")
+    records: list[dict[str, Any]] = Field(
+        min_length=1, max_length=1000, description="1-1000 records with the dataset's feature columns",
+    )
 
 
 class PredictResponse(BaseModel):
