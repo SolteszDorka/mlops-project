@@ -6,7 +6,7 @@ from mlflow import MlflowClient
 
 from src.api.schemas import HealthResponse, PredictRequest, PredictResponse, TrainRequest, TrainResponse
 from src.config import Config, load_config
-from src.prediction import predict
+from src.prediction import NoChampionError, predict
 from src.registry import get_champion, register_and_promote
 from src.training import train
 
@@ -55,8 +55,16 @@ def train_endpoint(request: TrainRequest | None = None, cfg: Config = Depends(ge
     return response
 
 
-@app.post("/predict", response_model=PredictResponse, summary="Predict with the champion model")
+@app.post(
+    "/predict",
+    response_model=PredictResponse,
+    summary="Predict with the champion model",
+    responses={503: {"description": "No champion model yet"}},
+)
 def predict_endpoint(request: PredictRequest, cfg: Config = Depends(get_config)) -> PredictResponse:
     """Predict for one or more records using the current champion model."""
-    predictions, version = predict(cfg, request.records)
+    try:
+        predictions, version = predict(cfg, request.records)
+    except NoChampionError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     return PredictResponse(predictions=predictions, model_version=version)
