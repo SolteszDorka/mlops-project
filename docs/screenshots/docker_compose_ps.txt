@@ -1,4 +1,4 @@
-NAME                        IMAGE                     COMMAND                  SERVICE     CREATED         STATUS                   PORTS
-mlops-project-api-1         mlops-project-api         "uvicorn src.api.mai…"   api         2 minutes ago   Up 2 minutes (healthy)   0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
-mlops-project-dashboard-1   mlops-project-dashboard   "streamlit run dashb…"   dashboard   2 minutes ago   Up 2 minutes (healthy)   0.0.0.0:8501->8501/tcp, [::]:8501->8501/tcp
-mlops-project-mlflow-1      mlops-project-mlflow      "mlflow server --hos…"   mlflow      2 minutes ago   Up 2 minutes (healthy)   0.0.0.0:5000->5000/tcp, [::]:5000->5000/tcp
+NAME                        IMAGE                     COMMAND                  SERVICE     CREATED         STATUS                        PORTS
+mlops-project-api-1         mlops-project-api         "uvicorn src.api.mai…"   api         2 minutes ago   Up About a minute (healthy)   0.0.0.0:8000->8000/tcp, [::]:8000->8000/tcp
+mlops-project-dashboard-1   mlops-project-dashboard   "streamlit run dashb…"   dashboard   2 minutes ago   Up About a minute (healthy)   0.0.0.0:8501->8501/tcp, [::]:8501->8501/tcp
+mlops-project-mlflow-1      mlops-project-mlflow      "mlflow server --hos…"   mlflow      2 minutes ago   Up 2 minutes (healthy)        0.0.0.0:5000->5000/tcp, [::]:5000->5000/tcp
