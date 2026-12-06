@@ -12,6 +12,7 @@ from src.api import main
 from src.api.main import app, get_config
 from src.bootstrap import bootstrap
 from src.config import Config
+from tests.conftest import FEATURES, RECORD, bookings
 
 
 @pytest.fixture
@@ -34,9 +35,9 @@ def test_empty_log_reads_as_empty_frame(tmp_path: Path) -> None:
 def test_prediction_round_trip(tmp_path: Path) -> None:
     """Inputs come back as one column per feature next to prediction and version."""
     db = str(tmp_path / "r.db")
-    request_log.log_predictions(db, [{"x": 1.0, "cat": "a"}, {"x": 2.0, "cat": "b"}], [0, 1], 3)
+    request_log.log_predictions(db, bookings(2, 1), [0, 1], 3)
     frame = request_log.read_predictions(db)
-    assert list(frame.columns) == ["x", "cat", "ts", "prediction", "model_version"]
+    assert list(frame.columns) == [*FEATURES, "ts", "prediction", "model_version"]
     assert frame["prediction"].tolist() == [0, 1] and set(frame["model_version"]) == {3}
 
 
@@ -52,7 +53,7 @@ def test_api_logs_train_and_predict(client: TestClient, cfg: Config) -> None:
     """Both endpoints write to the db and predict adds an MLflow artifact."""
     run_id = client.post("/train", json={"params": {"n_estimators": 3}}).json()["run_id"]
     assert len(request_log.read_train_requests(cfg.request_db)) == 1
-    client.post("/predict", json={"records": [{"x": 0.1, "cat": "a"}, {"x": 0.2, "cat": "b"}]})
+    client.post("/predict", json={"records": bookings(2, 4)})
     assert len(request_log.read_predictions(cfg.request_db)) == 2
     artifacts = MlflowClient().list_artifacts(run_id, "predict_logs")
     assert len(artifacts) == 1
@@ -67,6 +68,6 @@ def test_predict_survives_mlflow_artifact_failure(
     def boom(*_: object) -> None:
         raise MlflowException("tracking down")
     monkeypatch.setattr(main, "log_predictions_artifact", boom)
-    response = client.post("/predict", json={"records": [{"x": 0.1, "cat": "a"}]})
+    response = client.post("/predict", json={"records": [RECORD]})
     assert response.status_code == 200
     assert len(request_log.read_predictions(cfg.request_db)) == 1
