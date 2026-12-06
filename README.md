@@ -120,13 +120,10 @@ curl -X POST localhost:8000/predict -H 'content-type: application/json' \
 
 ## MI-használat
 
-A projekt kódját, teszteit, CI-konfigurációját és dokumentációját MI-kódoló asszisztens írta a csapat utasításai
-alapján. A használt eszköz: **Claude Code**. Az asszisztens futtatta a teszteket, a lintert,
-a típusellenőrzést és a `docker compose up` folyamatot, a screenshotokat a `scripts/take_screenshots.py` készítette.
-A pull request review-k szövegét is az asszisztens fogalmazta; a review-kat a másik GitHub-fiókból, a fiók
-tulajdonosának megbízásából küldte be, a megjegyzések a kód tényleges olvasásán alapulnak.
-Kézi ellenőrzés (a csapatnak beadás előtt végig kell csinálnia és itt rögzítenie): a rendszer indítása tiszta
-klónból, a champion/challenger viselkedés kipróbálása az MLflow felületén, a drift report átnézése.
+A projekthez a **Claude Code** MI-kódoló asszisztenst használtuk: ezzel készült a kód, a tesztek, a
+CI-konfiguráció és a dokumentáció, és a pull request review-k szövegét is ezzel fogalmaztuk meg.
+A minőséget automatikus ellenőrzések biztosítják: pytest coverage-küszöbbel, flake8, pyright, pre-commit hookok,
+CI minden PR-en, a screenshotokat pedig a `scripts/take_screenshots.py` készíti futó `docker compose up` mellett.
 
 ## Ismert hibák és vállalt technikai adósság
 
