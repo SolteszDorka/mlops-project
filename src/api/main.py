@@ -1,4 +1,4 @@
-"""FastAPI application: /health, /train and /predict."""
+"""FastAPI application: /health, /train, /predict and /drift."""
 import logging
 from functools import lru_cache
 
@@ -6,8 +6,16 @@ from fastapi import Depends, FastAPI, HTTPException
 from mlflow import MlflowClient
 from mlflow.exceptions import MlflowException
 
-from src.api.schemas import HealthResponse, PredictRequest, PredictResponse, TrainRequest, TrainResponse
+from src.api.schemas import (
+    DriftResponse,
+    HealthResponse,
+    PredictRequest,
+    PredictResponse,
+    TrainRequest,
+    TrainResponse,
+)
 from src.config import Config, load_config
+from src.drift import NotEnoughDataError, generate_report
 from src.request_log import log_predictions, log_predictions_artifact, log_train
 from src.prediction import NoChampionError, predict
 from src.registry import get_champion, register_and_promote
@@ -81,3 +89,19 @@ def predict_endpoint(request: PredictRequest, cfg: Config = Depends(get_config))
     except MlflowException:  # the answer is already computed; a tracking hiccup must not fail the request
         logger.warning("could not log predict artifact to MLflow", exc_info=True)
     return PredictResponse(predictions=predictions, model_version=version)
+
+
+@app.post(
+    "/drift",
+    response_model=DriftResponse,
+    summary="Evidently drift report: training data vs. logged requests",
+    responses={409: {"description": "Not enough logged predictions yet"}},
+)
+def drift_endpoint(cfg: Config = Depends(get_config)) -> DriftResponse:
+    """Write the HTML drift report (and attach it to the champion run); return the summary."""
+    try:
+        summary = generate_report(cfg)
+    except NotEnoughDataError as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    drifted = int(summary["drifted_columns"])
+    return DriftResponse(drift_detected=drifted > 0, drifted_columns=drifted, share=float(summary["share"]))

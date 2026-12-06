@@ -14,6 +14,7 @@ from playwright.sync_api import Page, sync_playwright
 from src.config import load_config
 
 API, MLFLOW, DASHBOARD = "http://localhost:8000", "http://localhost:5000", "http://localhost:8501"
+AIRFLOW, DAG_ID = "http://localhost:8080", "drift_retrain"
 OUT = Path("docs/screenshots")
 
 
@@ -71,6 +72,23 @@ def streamlit_shot(page: Page) -> None:
     page.screenshot(path=str(OUT / "streamlit_evidently.png"), full_page=True)
 
 
+def airflow_shot(page: Page) -> None:
+    """Trigger the drift_retrain DAG, wait for the run to finish, save the DAG page with its runs."""
+    runs = f"{AIRFLOW}/api/v2/dags/{DAG_ID}/dagRuns"
+    httpx.patch(f"{AIRFLOW}/api/v2/dags/{DAG_ID}", json={"is_paused": False}).raise_for_status()
+    run_id = httpx.post(runs, json={"logical_date": None}).raise_for_status().json()["dag_run_id"]
+    for _ in range(60):
+        state = httpx.get(f"{runs}/{run_id}").json()["state"]
+        if state in ("success", "failed"):
+            break
+        time.sleep(5)
+    page.set_viewport_size({"width": 1400, "height": 900})
+    page.goto(f"{AIRFLOW}/dags/{DAG_ID}")
+    page.wait_for_load_state("networkidle")
+    page.wait_for_timeout(3000)
+    page.screenshot(path=str(OUT / "airflow_dag.png"), full_page=True)
+
+
 def main() -> None:
     """Warm the system up (train + traffic), then take all browser screenshots."""
     cfg = load_config()
@@ -85,6 +103,7 @@ def main() -> None:
         swagger_shot(page, "train_endpoint_train_post", "api_train_swagger.png")
         mlflow_shots(page, cfg.mlflow.experiment, cfg.model.name)
         streamlit_shot(page)
+        airflow_shot(page)
         browser.close()
 
 

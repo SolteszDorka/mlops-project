@@ -65,6 +65,14 @@ class PredictRequest(BaseModel):
     records: list[BookingRecord] = Field(min_length=1, max_length=1000, description="1-1000 bookings")
 
 
+class DriftResponse(BaseModel):
+    """Drift between the training data and the logged /predict inputs."""
+
+    drift_detected: bool = Field(description="True if at least one feature column drifted")
+    drifted_columns: int = Field(description="Number of drifted feature columns")
+    share: float = Field(description="Share of drifted feature columns")
+
+
 class PredictResponse(BaseModel):
     """Predictions in request order and the model version that produced them."""
 

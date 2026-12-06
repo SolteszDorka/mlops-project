@@ -7,7 +7,9 @@ from fastapi.testclient import TestClient
 from mlflow import MlflowClient
 
 from src.api.main import app, get_config
+from src import request_log
 from src.config import Config
+from tests.conftest import bookings
 
 
 @pytest.fixture
@@ -71,3 +73,17 @@ def test_get_config_is_cached(cfg: Config) -> None:
     get_config.cache_clear()
     assert get_config() is get_config()
     get_config.cache_clear()
+
+
+def test_drift_needs_logged_predictions(client: TestClient) -> None:
+    """Without logged requests /drift is a 409, not a 500."""
+    response = client.post("/drift")
+    assert response.status_code == 409
+    assert "at least" in response.json()["detail"]
+
+
+def test_drift_reports_shifted_traffic(client: TestClient, cfg: Config) -> None:
+    """Shifted logged requests give drift_detected true."""
+    request_log.log_predictions(cfg.request_db, bookings(60, 9, 400.0), [0] * 60, 1)
+    body = client.post("/drift").json()
+    assert body["drift_detected"] is True and body["drifted_columns"] >= 1

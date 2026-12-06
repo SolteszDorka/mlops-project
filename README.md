@@ -44,6 +44,7 @@ flowchart LR
     A -->|logok| L[(requests.db<br/>SQLite volume)]
     D[dashboard :8501<br/>Streamlit] -->|olvas| L
     D -->|drift report| M
+    F[airflow :8080<br/>napi DAG] -->|/drift, majd /train| A
 ```
 
 | Szolgáltatás | Port | Feladat |
@@ -52,9 +53,10 @@ flowchart LR
 | `bootstrap` | – | egyszer lefut: adat letöltés/előfeldolgozás, első modell betanítása, kilép |
 | `api` | 8000 | `/health`, `/train`, `/predict`, kérések logolása |
 | `dashboard` | 8501 | kérésstatisztika, Evidently drift report |
+| `airflow` | 8080 | `drift_retrain` DAG: naponta drift report, drift esetén `/train` |
 
-Indulási sorrend: `mlflow` → `bootstrap` → `api` → `dashboard` (`depends_on` + healthcheck).
-Az üzleti logika az `src/`-ben van, a Streamlit csak meghívja.
+Indulási sorrend: `mlflow` → `bootstrap` → `api` → `dashboard` és `airflow` (`depends_on` + healthcheck).
+Az üzleti logika az `src/`-ben van, a Streamlit és az Airflow csak meghívja.
 
 ```
 src/config.py         config.yaml + környezeti változók, típusos dataclass
@@ -65,8 +67,10 @@ src/prediction.py     champion betöltése (verziónként cache-elve)
 src/request_log.py    SQLite kérésnapló
 src/drift.py          Evidently report
 src/bootstrap.py      indulási job
+src/orchestration.py  a DAG lépései (API-hívások, csak standard library)
 src/api/              FastAPI app és Pydantic sémák
 dashboard/app.py      Streamlit (vékony réteg)
+dags/drift_retrain.py Airflow DAG (vékony réteg)
 ```
 
 ## Telepítés és indítás
@@ -80,7 +84,7 @@ docker compose up --build
 
 Ha minden `healthy`, a `/predict` azonnal működik (a bootstrap betanította az első modellt; ha a nyers CSV nincs
 meg, a `data.raw_url`-ről letölti). MLflow: http://localhost:5000, Swagger: http://localhost:8000/docs,
-dashboard: http://localhost:8501.
+dashboard: http://localhost:8501, Airflow: http://localhost:8080.
 
 ### Saját GitHub PAT beállítása (mindenki a sajátját)
 
@@ -98,7 +102,7 @@ python -m venv .venv && source .venv/bin/activate     # Python 3.11
 pip install -r requirements-dev.txt
 pre-commit install
 make test      # pytest + coverage (küszöb 95%)
-make lint      # flake8 + pyright
+make lint      # flake8 + pyright (strict mód)
 dvc pull       # nyers dataset a DVC remote-ból (ha elérhető)
 dvc repro      # preprocess -> train
 ```
@@ -129,6 +133,22 @@ curl -X POST localhost:8000/predict -H 'content-type: application/json' \
 - Minden kérés a `requests.db`-be kerül; a predict logok az adott modell MLflow runjához is csatolva vannak.
 - Drift szimulálása: `python -m scripts.simulate_traffic` 300 rekordot küld 30 kérésben (kérésenként 10), a teszthalmaz
   numerikus oszlopait eltolva. Utána a dashboardon a **Report generálása** gomb.
+- `POST /drift`: elkészíti az Evidently reportot (HTML + a champion runjához csatolva), és visszaadja, hány
+  feature-oszlop driftelt (`drift_detected`, `drifted_columns`, `share`). 30-nál kevesebb logolt predikciónál 409.
+
+### Airflow DAG
+
+A `dags/drift_retrain.py` DAG naponta (`@daily`) fut, két taskkal:
+
+1. `check_drift`: meghívja a `POST /drift` végpontot. Ha egy oszlop sem driftelt, vagy még nincs elég logolt
+   kérés (409), a DAG itt megáll (`short_circuit`), a tanítás kimarad.
+2. `train`: meghívja a `POST /train` végpontot; a champion/challenger döntést az API hozza meg, ugyanúgy, mint kézi
+   tanításnál.
+
+A DAG csak az `src/orchestration.py` függvényeit hívja, amelyek kizárólag HTTP-n érik el az API-t, így az Airflow
+image-be nem kell semmit telepíteni. Az API címét az `API_URL` környezeti változó adja (compose-ban
+`http://api:8000`). Kézi indítás: az Airflow felületen a **Trigger** gomb, vagy
+`docker compose exec airflow airflow dags trigger drift_retrain`.
 
 ## Screenshotok
 
@@ -138,6 +158,7 @@ curl -X POST localhost:8000/predict -H 'content-type: application/json' \
 | ![experiments](docs/screenshots/mlflow_experiments.png) | ![run](docs/screenshots/mlflow_run.png) |
 | ![registry](docs/screenshots/mlflow_registry.png) | ![evidently](docs/screenshots/streamlit_evidently.png) |
 | ![compose](docs/screenshots/docker_compose_ps.png) | ![ci](docs/screenshots/github_actions.png) |
+| ![airflow](docs/screenshots/airflow_dag.png) | |
 
 Újragenerálás futó `docker compose up` mellett: `pip install playwright && playwright install chromium`, majd
 `python -m scripts.take_screenshots`. A `docker_compose_ps.png` a `docker compose ps` kimenetéből készült kép
@@ -166,4 +187,7 @@ CI minden PR-en, a screenshotokat pedig a `scripts/take_screenshots.py` készít
   (`numpy==2.4.6`) készültek.
 - **Drift küszöb:** legalább 30 logolt predikció kell a reporthoz (`MIN_ROWS`).
 - **DVC remote:** lokális mappa, CI-ban és tiszta klónon nem elérhető; ilyenkor a `dataset-v1` release a forrás.
-- **Airflow és Pyright strict (opcionális +5%)** nincs megvalósítva.
+- **Airflow:** a `standalone` mód (SQLite, egy konténer) és a bejelentkezés nélküli admin hozzáférés
+  (`SIMPLE_AUTH_MANAGER_ALL_ADMINS`) csak lokális demóra való, éles telepítéshez külön adatbázis és hitelesítés kell.
+- **Pyright strict:** a sklearn és az Evidently nem ad típusinformációt, ezért ezeknél az importoknál és
+  hívásoknál szabályra szűkített `# pyright: ignore[...]` áll, az eredmény pedig explicit típust kap.
