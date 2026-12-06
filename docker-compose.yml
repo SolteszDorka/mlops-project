@@ -69,6 +69,29 @@ services:
       timeout: 5s
       retries: 20
 
+  airflow:
+    image: apache/airflow:slim-3.4.0-python3.11
+    command: ["standalone"]
+    ports:
+      - "8080:8080"
+    environment:
+      AIRFLOW__CORE__LOAD_EXAMPLES: "False"
+      AIRFLOW__CORE__SIMPLE_AUTH_MANAGER_ALL_ADMINS: "True"  # local demo: no login screen
+      AIRFLOW__DAG_PROCESSOR__REFRESH_INTERVAL: "30"
+      API_URL: http://api:8000
+      PYTHONPATH: /opt/airflow/project
+    volumes:
+      - ./dags:/opt/airflow/dags:ro
+      - ./src:/opt/airflow/project/src:ro
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "http://localhost:8080/api/v2/monitor/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+
 volumes:
   mlflow-data:
   data:
