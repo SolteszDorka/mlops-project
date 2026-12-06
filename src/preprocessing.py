@@ -3,11 +3,17 @@ from pathlib import Path
 from typing import cast
 
 import pandas as pd
-from sklearn.compose import ColumnTransformer
-from sklearn.impute import SimpleImputer
-from sklearn.model_selection import train_test_split
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
+from sklearn.compose import ColumnTransformer  # pyright: ignore[reportMissingTypeStubs]
+from sklearn.impute import SimpleImputer  # pyright: ignore[reportMissingTypeStubs]
+from sklearn.model_selection import (  # pyright: ignore[reportMissingTypeStubs]
+    train_test_split,  # pyright: ignore[reportUnknownVariableType]
+)
+from sklearn.pipeline import Pipeline  # pyright: ignore[reportMissingTypeStubs]
+from sklearn.preprocessing import (  # pyright: ignore[reportMissingTypeStubs]
+    FunctionTransformer,
+    OneHotEncoder,
+    StandardScaler,
+)
 
 from src.config import Config, load_config
 
@@ -60,7 +66,7 @@ def clean_data(df: pd.DataFrame, target: str) -> pd.DataFrame:
     df = df.dropna(subset=[target]).drop_duplicates()
     if df.empty:
         raise ValueError(f"no rows with a value in target column '{target}'")
-    unusable = [c for c in df.columns if c != target and _is_unusable(cast(pd.Series, df[c]))]
+    unusable = [c for c in df.columns if c != target and _is_unusable(df[c])]
     return df.drop(columns=unusable).reset_index(drop=True)
 
 
@@ -68,7 +74,7 @@ def build_preprocessor(df: pd.DataFrame, target: str) -> ColumnTransformer:
     """Build the (unfitted) feature transformer: numerics, categoricals and dates (year/month/weekday)."""
     features = df.drop(columns=[target])
     numeric = features.select_dtypes(include="number").columns.tolist()
-    dates = [c for c in features.columns if c not in numeric and is_date_column(cast(pd.Series, features[c]))]
+    dates = [c for c in features.columns if c not in numeric and is_date_column(features[c])]
     categorical = [c for c in features.columns if c not in numeric and c not in dates]
     cat_pipe = Pipeline([
         ("impute", SimpleImputer(strategy="most_frequent")),
@@ -88,7 +94,7 @@ MAX_CLASSES_FOR_STRATIFY = 20
 
 def split_data(df: pd.DataFrame, target: str, test_size: float, seed: int) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Fixed-seed holdout split; stratified when the target looks like a class label."""
-    labels = cast(pd.Series, df[target])
+    labels = df[target]
     stratify = labels if int(labels.nunique()) <= MAX_CLASSES_FOR_STRATIFY else None
     train, test = cast(
         tuple[pd.DataFrame, pd.DataFrame],

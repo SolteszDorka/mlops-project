@@ -1,12 +1,12 @@
 """Data drift: training data (reference) vs. logged predict requests (current)."""
 import logging
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import pandas as pd
-from evidently import Report
-from evidently.core.report import Snapshot
-from evidently.presets import DataDriftPreset
+from evidently import Report  # pyright: ignore[reportMissingTypeStubs]
+from evidently.core.report import Snapshot  # pyright: ignore[reportMissingTypeStubs]
+from evidently.presets import DataDriftPreset  # pyright: ignore[reportMissingTypeStubs]
 from mlflow import MlflowClient
 from mlflow.exceptions import MlflowException
 
@@ -43,13 +43,14 @@ def build_report(reference: pd.DataFrame, current: pd.DataFrame) -> Snapshot:
 def save_html(snapshot: Snapshot, path: str) -> None:
     """Write the report as a standalone HTML file."""
     Path(path).parent.mkdir(parents=True, exist_ok=True)
-    snapshot.save_html(path)
+    snapshot.save_html(path)  # pyright: ignore[reportUnknownMemberType]  # evidently ships no types
 
 
 def drift_summary(snapshot: Snapshot) -> dict[str, Any]:
     """Plain dict: drifted column count/share and the drift score per column."""
     summary: dict[str, Any] = {"drifted_columns": 0, "share": 0.0, "columns": {}}
-    for metric in snapshot.dict()["metrics"]:
+    data = cast(dict[str, Any], snapshot.dict())  # pyright: ignore[reportUnknownMemberType]
+    for metric in data["metrics"]:
         config, value = metric["config"], metric["value"]
         if config["type"].endswith("DriftedColumnsCount"):
             summary["drifted_columns"], summary["share"] = int(value["count"]), float(value["share"])
@@ -75,6 +76,7 @@ def log_report_artifact(cfg: Config) -> None:
     if champion is None or champion.run_id is None:
         return
     try:
-        MlflowClient(cfg.mlflow.tracking_uri).log_artifact(champion.run_id, cfg.drift_report, "drift")
+        client = MlflowClient(cfg.mlflow.tracking_uri)
+        client.log_artifact(champion.run_id, cfg.drift_report, "drift")  # pyright: ignore[reportUnknownMemberType]
     except MlflowException:
         logger.warning("could not log drift report to MLflow", exc_info=True)

@@ -3,7 +3,7 @@ from typing import Any
 
 import mlflow
 import pandas as pd
-from mlflow.sklearn import load_model
+from mlflow.sklearn import load_model  # pyright: ignore[reportUnknownVariableType]
 
 from src.config import Config
 from src.registry import get_champion
