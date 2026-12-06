@@ -1,10 +1,10 @@
 data:
   raw_path: data/raw/dataset.csv
   processed_dir: data/processed
-  target: Survived
+  target: is_canceled
   test_size: 0.2
   seed: 42
-  raw_url: https://raw.githubusercontent.com/datasciencedojo/datasets/master/titanic.csv
+  raw_url: https://github.com/SolteszDorka/mlops-project/releases/download/dataset-v1/hotel_booking_mlsecops_sample.csv
 model:
   name: mlops-model
   type: random_forest
