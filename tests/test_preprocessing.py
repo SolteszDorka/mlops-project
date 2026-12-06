@@ -131,3 +131,31 @@ def test_all_unique_float_column_is_kept(df: pd.DataFrame) -> None:
     df["weight"] = [50.0 + i * 0.37 for i in range(len(df))]
     assert "weight" in pp.clean_data(df, "y").columns
     assert "id" not in pp.clean_data(df, "y").columns
+
+
+def test_date_column_detection() -> None:
+    """ISO date strings are dates; numbers, free text and empty columns are not."""
+    assert pp.is_date_column(pd.Series(["2016-12-02", "2015-07-16", None]))
+    assert not pp.is_date_column(pd.Series(["Resort Hotel", "City Hotel"]))
+    assert not pp.is_date_column(pd.Series([1, 2, 3]))
+    assert not pp.is_date_column(pd.Series([None, None], dtype=object))
+
+
+def test_date_parts_and_bad_values() -> None:
+    """Year/month/weekday are derived; an unparseable date becomes NaN."""
+    parts = pp.date_parts(pd.DataFrame({"d": ["2016-12-02", "nonsense"]}))
+    assert list(parts.columns) == ["d_year", "d_month", "d_dayofweek"]
+    assert parts.iloc[0].tolist() == [2016, 12, 4]
+    assert parts.iloc[1].isna().all()
+
+
+def test_preprocessor_expands_dates_and_keeps_them_in_clean(df: pd.DataFrame) -> None:
+    """A many-valued date column survives cleaning and becomes three numeric features."""
+    df["arrival"] = [f"2016-{1 + i % 12:02d}-{1 + i % 28:02d}" for i in range(len(df))]
+    clean = pp.clean_data(df, "y")
+    assert "arrival" in clean.columns
+    prep = pp.build_preprocessor(clean, "y").fit(clean.drop(columns=["y"]))
+    new = pd.DataFrame({"age": [30.0], "sex": ["f"], "arrival": ["not a date"]})
+    out = prep.transform(new)
+    arr = out.toarray() if hasattr(out, "toarray") else np.asarray(out)
+    assert arr.shape == (1, 6) and not np.isnan(arr).any()
