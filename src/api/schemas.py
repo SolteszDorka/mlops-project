@@ -36,7 +36,11 @@ class PredictRequest(BaseModel):
     model_config = {
         "json_schema_extra": {
             "examples": [{"records": [
-                {"Pclass": 3, "Sex": "male", "Age": 22.0, "SibSp": 1, "Parch": 0, "Fare": 7.25, "Embarked": "S"},
+                {
+                    "arrival_date": "2016-12-02", "hotel": "Resort Hotel", "lead_time": 203,
+                    "stays_in_weekend_nights": 2, "stays_in_week_nights": 5, "adults": 2,
+                    "market_segment": "Direct", "deposit_type": "No Deposit", "adr": 66.8,
+                },
             ]}],
         },
     }
