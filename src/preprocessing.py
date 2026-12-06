@@ -3,11 +3,17 @@ from pathlib import Path
 from typing import cast
 
 import pandas as pd
-from sklearn.compose import ColumnTransformer
-from sklearn.impute import SimpleImputer
-from sklearn.model_selection import train_test_split  # pyright: ignore[reportUnknownVariableType]
-from sklearn.pipeline import Pipeline
-from sklearn.preprocessing import FunctionTransformer, OneHotEncoder, StandardScaler
+from sklearn.compose import ColumnTransformer  # pyright: ignore[reportMissingTypeStubs]
+from sklearn.impute import SimpleImputer  # pyright: ignore[reportMissingTypeStubs]
+from sklearn.model_selection import (  # pyright: ignore[reportMissingTypeStubs]
+    train_test_split,  # pyright: ignore[reportUnknownVariableType]
+)
+from sklearn.pipeline import Pipeline  # pyright: ignore[reportMissingTypeStubs]
+from sklearn.preprocessing import (  # pyright: ignore[reportMissingTypeStubs]
+    FunctionTransformer,
+    OneHotEncoder,
+    StandardScaler,
+)
 
 from src.config import Config, load_config
 

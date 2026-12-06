@@ -13,4 +13,3 @@ show_missing = true
 include = ["src"]
 pythonVersion = "3.11"
 typeCheckingMode = "strict"
-reportMissingTypeStubs = false  # sklearn, evidently: no stub packages exist; types come from their sources

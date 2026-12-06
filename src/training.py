@@ -11,17 +11,17 @@ import mlflow
 import pandas as pd
 from mlflow.models import infer_signature  # pyright: ignore[reportUnknownVariableType]
 from mlflow.sklearn import log_model  # pyright: ignore[reportUnknownVariableType]
-from sklearn.base import BaseEstimator
-from sklearn.ensemble import RandomForestClassifier
-from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import (  # sklearn ships no types
+from sklearn.base import BaseEstimator  # pyright: ignore[reportMissingTypeStubs]
+from sklearn.ensemble import RandomForestClassifier  # pyright: ignore[reportMissingTypeStubs]
+from sklearn.linear_model import LogisticRegression  # pyright: ignore[reportMissingTypeStubs]
+from sklearn.metrics import (  # pyright: ignore[reportMissingTypeStubs]
     ConfusionMatrixDisplay,
     accuracy_score,  # pyright: ignore[reportUnknownVariableType]
     f1_score,  # pyright: ignore[reportUnknownVariableType]
     precision_score,  # pyright: ignore[reportUnknownVariableType]
     recall_score,  # pyright: ignore[reportUnknownVariableType]
 )
-from sklearn.pipeline import Pipeline
+from sklearn.pipeline import Pipeline  # pyright: ignore[reportMissingTypeStubs]
 
 from src.config import Config, load_config
 from src.preprocessing import build_preprocessor

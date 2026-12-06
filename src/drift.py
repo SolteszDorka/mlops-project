@@ -4,9 +4,9 @@ from pathlib import Path
 from typing import Any, cast
 
 import pandas as pd
-from evidently import Report
-from evidently.core.report import Snapshot
-from evidently.presets import DataDriftPreset
+from evidently import Report  # pyright: ignore[reportMissingTypeStubs]
+from evidently.core.report import Snapshot  # pyright: ignore[reportMissingTypeStubs]
+from evidently.presets import DataDriftPreset  # pyright: ignore[reportMissingTypeStubs]
 from mlflow import MlflowClient
 from mlflow.exceptions import MlflowException
 
