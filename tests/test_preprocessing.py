@@ -12,14 +12,14 @@ from src.config import Config, DataConfig, MlflowConfig, ModelConfig
 
 @pytest.fixture
 def df() -> pd.DataFrame:
-    """Small dataset with an ID, free text, a mostly-missing column and gaps."""
+    """Small booking-like dataset with an ID, free text, a mostly-missing column and gaps."""
     n = 40
     return pd.DataFrame({
-        "id": range(n),
-        "age": [20.0 + i % 7 if i % 5 else np.nan for i in range(n)],
-        "sex": ["m", "f"] * (n // 2),
-        "name": [f"person {i}" for i in range(n)],
-        "cabin": [None] * 30 + ["A1"] * 10,
+        "booking_id": range(n),
+        "adr": [80.0 + i % 7 if i % 5 else np.nan for i in range(n)],
+        "hotel": ["City Hotel", "Resort Hotel"] * (n // 2),
+        "guest_note": [f"note {i}" for i in range(n)],
+        "agent": [None] * 30 + ["A1"] * 10,
         "y": [0, 1] * (n // 2),
     })
 
@@ -44,7 +44,7 @@ def test_load_data(tmp_path: Path, df: pd.DataFrame) -> None:
 def test_clean_drops_unusable_columns(df: pd.DataFrame) -> None:
     """ID, free text and mostly-missing columns are dropped, target is kept."""
     out = pp.clean_data(df, "y")
-    assert list(out.columns) == ["age", "sex", "y"]
+    assert list(out.columns) == ["adr", "hotel", "y"]
 
 
 def test_clean_drops_missing_target_and_duplicates(df: pd.DataFrame) -> None:
@@ -60,7 +60,7 @@ def test_preprocessor_output_is_numeric_and_complete(df: pd.DataFrame) -> None:
     out = pp.build_preprocessor(clean, "y").fit_transform(clean.drop(columns=["y"]))
     arr = out.toarray() if hasattr(out, "toarray") else np.asarray(out)
     assert not np.isnan(arr).any()
-    assert arr.shape == (len(clean), 3)  # age + two sex categories
+    assert arr.shape == (len(clean), 3)  # adr + two hotel categories
     assert abs(arr[:, 0].mean()) < 1e-9
 
 
@@ -68,7 +68,7 @@ def test_preprocessor_ignores_unknown_category(df: pd.DataFrame) -> None:
     """An unseen category at predict time must not crash."""
     clean = pp.clean_data(df, "y")
     prep = pp.build_preprocessor(clean, "y").fit(clean.drop(columns=["y"]))
-    new = pd.DataFrame({"age": [30.0], "sex": ["other"]})
+    new = pd.DataFrame({"adr": [30.0], "hotel": ["Unknown Hotel"]})
     assert prep.transform(new).shape[0] == 1
 
 
@@ -130,7 +130,7 @@ def test_all_unique_float_column_is_kept(df: pd.DataFrame) -> None:
     """A continuous measurement with no repeated value is not mistaken for an ID."""
     df["weight"] = [50.0 + i * 0.37 for i in range(len(df))]
     assert "weight" in pp.clean_data(df, "y").columns
-    assert "id" not in pp.clean_data(df, "y").columns
+    assert "booking_id" not in pp.clean_data(df, "y").columns
 
 
 def test_date_column_detection() -> None:
@@ -155,7 +155,7 @@ def test_preprocessor_expands_dates_and_keeps_them_in_clean(df: pd.DataFrame) ->
     clean = pp.clean_data(df, "y")
     assert "arrival" in clean.columns
     prep = pp.build_preprocessor(clean, "y").fit(clean.drop(columns=["y"]))
-    new = pd.DataFrame({"age": [30.0], "sex": ["f"], "arrival": ["not a date"]})
+    new = pd.DataFrame({"adr": [30.0], "hotel": ["City Hotel"], "arrival": ["not a date"]})
     out = prep.transform(new)
     arr = out.toarray() if hasattr(out, "toarray") else np.asarray(out)
     assert arr.shape == (1, 6) and not np.isnan(arr).any()

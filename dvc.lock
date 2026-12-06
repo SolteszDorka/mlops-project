@@ -35,5 +35,5 @@ stages:
       nfiles: 2
     - path: src/training.py
       hash: md5
-      md5: 4673f6c3a79485630dd57a4a18df37c5
-      size: 4664
+      md5: 1e1bd927279e302e5b5e1048b64f2e07
+      size: 4549
