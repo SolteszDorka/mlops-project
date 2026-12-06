@@ -11,8 +11,7 @@ from src.bootstrap import bootstrap
 from src.config import Config
 from src.registry import register_and_promote
 from src.training import train
-
-RECORD = {"x": 0.5, "cat": "a"}
+from tests.conftest import RECORD, bookings
 
 
 @pytest.fixture
@@ -37,7 +36,7 @@ def test_predict_single_and_batch(client: TestClient, cfg: Config) -> None:
     bootstrap(cfg)
     one = client.post("/predict", json={"records": [RECORD]}).json()
     assert len(one["predictions"]) == 1 and one["model_version"] == 1
-    batch = client.post("/predict", json={"records": [RECORD, {"x": -2.0, "cat": "b"}, {"x": None, "cat": "c"}]})
+    batch = client.post("/predict", json={"records": [RECORD, *bookings(2, 7)]})
     assert batch.status_code == 200 and len(batch.json()["predictions"]) == 3
 
 
@@ -52,12 +51,24 @@ def test_model_is_cached_per_version(client: TestClient, cfg: Config, monkeypatc
     assert calls == ["models:/test-model/1"]
 
 
-def test_missing_column_is_422(client: TestClient, cfg: Config) -> None:
-    """Records lacking a feature column are rejected with a readable error."""
+def test_schema_rejects_bad_records(client: TestClient, cfg: Config) -> None:
+    """The Pydantic schema built from the dataset columns rejects missing, unknown and invalid fields."""
     bootstrap(cfg)
-    response = client.post("/predict", json={"records": [{"x": 1.0}]})
-    assert response.status_code == 422
-    assert "invalid records" in response.json()["detail"]
+    missing = {k: v for k, v in RECORD.items() if k != "lead_time"}
+    for bad in (missing, {**RECORD, "extra": 1}, {**RECORD, "arrival_date": "2017-02-30"}, {**RECORD, "adults": -1}):
+        response = client.post("/predict", json={"records": [bad]})
+        assert response.status_code == 422, bad
+
+
+def test_pipeline_value_error_is_422(client: TestClient, cfg: Config, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A ValueError from the model is still answered with 422, not 500."""
+    bootstrap(cfg)
+
+    def boom(*_: object) -> None:
+        raise ValueError("bad value")
+    monkeypatch.setattr("src.api.main.predict", boom)
+    response = client.post("/predict", json={"records": [RECORD]})
+    assert response.status_code == 422 and "invalid records" in response.json()["detail"]
 
 
 def test_empty_and_oversized_batches_are_rejected(client: TestClient) -> None:

@@ -121,12 +121,14 @@ curl -X POST localhost:8000/predict -H 'content-type: application/json' \
   összeveti a `champion` aliasú verzióval, és csak akkor állítja át az aliast, ha legalább olyan jó
   (`model.primary_metric`, `model.greater_is_better` a configban). A döntés a runon is látszik
   (`promotion=accepted|rejected`). Válasz: `run_id`, `metrics`, `model_version`, `promoted`.
-- `POST /predict` (1–1000 rekord): mindig a `champion` alias által mutatott verziót használja (az aliast
-  feloldja, majd azt a verziót tölti be és cache-eli, így egy közben történő promóció sem keveri össze a kettőt). Champion nélkül 503, hiányzó
-  oszlopnál 422 érthető hibával.
+- `POST /predict` (1–1000 rekord): a rekordokat a `BookingRecord` Pydantic séma validálja, amely a dataset
+  9 feature-oszlopából készült (`src/api/schemas.py`). Hiányzó, ismeretlen vagy hibás mező (például nem létező dátum,
+  negatív éjszakaszám) esetén 422 a válasz. A predikció mindig a `champion` alias által mutatott verzióval készül:
+  az API feloldja az aliast, azt a verziót tölti be és cache-eli, így egy közben lezajló promóció sem keveri össze a
+  kettőt. Champion nélkül 503.
 - Minden kérés a `requests.db`-be kerül; a predict logok az adott modell MLflow runjához is csatolva vannak.
-- Drift szimulálása: `python -m scripts.simulate_traffic` (kb. 300 kérés eltolt értékekkel), majd a dashboardon
-  a **Report generálása** gomb.
+- Drift szimulálása: `python -m scripts.simulate_traffic` 300 rekordot küld 30 kérésben (kérésenként 10), a teszthalmaz
+  numerikus oszlopait eltolva. Utána a dashboardon a **Report generálása** gomb.
 
 ## Screenshotok
 

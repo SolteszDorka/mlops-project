@@ -16,7 +16,7 @@ st.title("MLOps dashboard")
 predictions = read_predictions(cfg.request_db)
 trains = read_train_requests(cfg.request_db)
 left, right = st.columns(2)
-left.metric("Predikciós kérések", len(predictions))
+left.metric("Logolt predikciók", len(predictions))
 right.metric("Tanítási kérések", len(trains))
 if predictions.empty:
     st.info("Még nincs logolt predikció. Küldj kéréseket a /predict végpontra.")

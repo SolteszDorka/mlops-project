@@ -5,6 +5,7 @@ from streamlit.testing.v1 import AppTest
 
 from src import request_log
 from src.config import Config
+from tests.conftest import bookings
 
 APP = str(Path(__file__).resolve().parent.parent / "dashboard" / "app.py")
 
@@ -26,7 +27,7 @@ def test_empty_log_shows_hint_and_warning_on_click(cfg: Config) -> None:
 
 def test_counts_and_report(cfg: Config) -> None:
     """With enough shifted requests the report is generated and embedded."""
-    records = [{"x": 9.0 + i % 5, "cat": "abc"[i % 3]} for i in range(60)]
+    records = bookings(60, 2, shift=400.0)
     request_log.log_predictions(cfg.request_db, records, [i % 2 for i in range(60)], 1)
     request_log.log_train(cfg.request_db, {}, "run", {})
     at = _run()

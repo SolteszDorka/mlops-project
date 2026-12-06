@@ -1,7 +1,8 @@
 """Pydantic request and response models."""
+from datetime import date
 from typing import Any
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class HealthResponse(BaseModel):
@@ -30,8 +31,24 @@ class TrainResponse(BaseModel):
     promoted: bool = Field(description="True if this version became the champion")
 
 
+class BookingRecord(BaseModel):
+    """One hotel booking: the dataset's feature columns (the target is_canceled is not an input)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    arrival_date: date = Field(description="Arrival date, ISO format (YYYY-MM-DD)")
+    hotel: str = Field(description="City Hotel or Resort Hotel")
+    lead_time: int = Field(ge=0, description="Days between booking and arrival")
+    stays_in_weekend_nights: int = Field(ge=0)
+    stays_in_week_nights: int = Field(ge=0)
+    adults: int = Field(ge=0)
+    market_segment: str = Field(description="Sales channel, e.g. Online TA, Groups, Direct")
+    deposit_type: str = Field(description="No Deposit, Non Refund or Refundable")
+    adr: float = Field(description="Average daily rate")
+
+
 class PredictRequest(BaseModel):
-    """One or more raw records, keyed by the dataset's feature columns."""
+    """One or more bookings to score."""
 
     model_config = {
         "json_schema_extra": {
@@ -45,9 +62,7 @@ class PredictRequest(BaseModel):
         },
     }
 
-    records: list[dict[str, Any]] = Field(
-        min_length=1, max_length=1000, description="1-1000 records with the dataset's feature columns",
-    )
+    records: list[BookingRecord] = Field(min_length=1, max_length=1000, description="1-1000 bookings")
 
 
 class PredictResponse(BaseModel):

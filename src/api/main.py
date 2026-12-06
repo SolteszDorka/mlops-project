@@ -68,15 +68,16 @@ def train_endpoint(request: TrainRequest | None = None, cfg: Config = Depends(ge
 )
 def predict_endpoint(request: PredictRequest, cfg: Config = Depends(get_config)) -> PredictResponse:
     """Predict for one or more records using the current champion model."""
+    records = [record.model_dump(mode="json") for record in request.records]
     try:
-        predictions, version = predict(cfg, request.records)
+        predictions, version = predict(cfg, records)
     except NoChampionError as exc:
         raise HTTPException(status_code=503, detail=str(exc)) from exc
-    except ValueError as exc:  # sklearn raises ValueError for missing columns
+    except ValueError as exc:  # defensive: values the schema accepts but the pipeline cannot use
         raise HTTPException(status_code=422, detail=f"invalid records: {exc}") from exc
-    log_predictions(cfg.request_db, request.records, predictions, version)
+    log_predictions(cfg.request_db, records, predictions, version)
     try:
-        log_predictions_artifact(cfg, version, request.records, predictions)
+        log_predictions_artifact(cfg, version, records, predictions)
     except MlflowException:  # the answer is already computed; a tracking hiccup must not fail the request
         logger.warning("could not log predict artifact to MLflow", exc_info=True)
     return PredictResponse(predictions=predictions, model_version=version)
