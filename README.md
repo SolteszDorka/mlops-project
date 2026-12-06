@@ -8,10 +8,31 @@ A modell jósága nem számít: a rendszer **automatikusan megakadályozza a rom
 
 ## Dataset és célváltozó
 
-Titanic (891 sor), bináris osztályozás, célváltozó: `Survived`. Hiányzó értékek (`Age`, `Cabin`, `Embarked`) és
-kategorikus oszlopok (`Sex`, `Embarked`) is vannak benne, így az előfeldolgozás értelmes.
-Az elérési út és a célváltozó a `config.yaml`-ból jön (`data.raw_path`, `data.target`), a kód bármely táblázatos
-osztályozási datasettel működik. A nyers CSV-t DVC követi, a gitben csak a `data/raw/dataset.csv.dvc` van.
+Hotel booking minta (`hotel_booking_mlsecops_sample.csv`, 3000 foglalás, 10 oszlop), bináris osztályozás.
+Célváltozó: `is_canceled`, vagyis lemondta-e a vendég a foglalást (a sorok ~39%-a lemondás).
+
+| Oszlop | Jelentés |
+|---|---|
+| `arrival_date` | érkezés dátuma (ISO formátum) |
+| `hotel` | `City Hotel` vagy `Resort Hotel` |
+| `lead_time` | a foglalás és az érkezés között eltelt napok |
+| `stays_in_weekend_nights`, `stays_in_week_nights` | hétvégi és hétköznapi éjszakák száma |
+| `adults` | felnőttek száma |
+| `market_segment` | értékesítési csatorna (pl. `Online TA`, `Groups`, `Direct`) |
+| `deposit_type` | előleg típusa (`No Deposit`, `Non Refund`, `Refundable`) |
+| `adr` | átlagos napi ár |
+
+Előfeldolgozás (`src/preprocessing.py`):
+- a duplikált sorok kiszűrése, ebben a mintában 219 sor, így 2781 marad;
+- az `arrival_date`-ből év, hónap és a hét napja feature lesz;
+- a kategorikus oszlopok one-hot kódolást kapnak, a numerikusak skálázást;
+- a hiányzó értékeket pótolja (ebben a mintában nincs ilyen, de a pipeline kezeli);
+- fix seedű (42), stratifikált 80/20 split: `data/processed/train.csv` (2224 sor) és `test.csv` (557 sor).
+
+A dátumbontás, a kódolás és a skálázás a tanított sklearn Pipeline része, ezért a `/predict` a nyers oszlopokat várja.
+A célváltozó és az elérési út a `config.yaml`-ból jön (`data.target`, `data.raw_path`).
+A nyers CSV-t DVC követi, a gitben csak a `data/raw/dataset.csv.dvc` van. Tiszta klónban a bootstrap a repo
+`dataset-v1` release-éből tölti le (`data.raw_url`).
 
 ## Architektúra
 
@@ -91,7 +112,9 @@ a `data.raw_url`-ről is be tudja tölteni az adatot.
 curl localhost:8000/health
 curl -X POST localhost:8000/train -H 'content-type: application/json' -d '{"params": {"n_estimators": 200}}'
 curl -X POST localhost:8000/predict -H 'content-type: application/json' \
-  -d '{"records": [{"Pclass": 3, "Sex": "male", "Age": 22, "SibSp": 1, "Parch": 0, "Fare": 7.25, "Embarked": "S"}]}'
+  -d '{"records": [{"arrival_date": "2016-12-02", "hotel": "Resort Hotel", "lead_time": 203,
+       "stays_in_weekend_nights": 2, "stays_in_week_nights": 5, "adults": 2,
+       "market_segment": "Direct", "deposit_type": "No Deposit", "adr": 66.8}]}'
 ```
 
 - `POST /train` (opcionális hiperparaméterek): új modellverziót regisztrál, a **holdout** teszthalmazon (fix seed: 42)
@@ -140,5 +163,5 @@ CI minden PR-en, a screenshotokat pedig a `scripts/take_screenshots.py` készít
 - **Függőségek:** az Evidently 0.7 nem importálható pandas 3-mal, ezért `pandas==2.3.3`; a pinek Python 3.11-re
   (`numpy==2.4.6`) készültek.
 - **Drift küszöb:** legalább 30 logolt predikció kell a reporthoz (`MIN_ROWS`).
-- **DVC remote:** lokális mappa, CI-ban és tiszta klónon nem elérhető (a `data.raw_url` tartalék).
+- **DVC remote:** lokális mappa, CI-ban és tiszta klónon nem elérhető; ilyenkor a `dataset-v1` release a forrás.
 - **Airflow és Pyright strict (opcionális +5%)** nincs megvalósítva.
