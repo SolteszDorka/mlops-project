@@ -2,18 +2,25 @@
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import matplotlib
 import matplotlib.pyplot as plt
+from matplotlib.figure import Figure
 import mlflow
 import pandas as pd
-from mlflow.models import infer_signature
-from mlflow.sklearn import log_model
+from mlflow.models import infer_signature  # pyright: ignore[reportUnknownVariableType]
+from mlflow.sklearn import log_model  # pyright: ignore[reportUnknownVariableType]
 from sklearn.base import BaseEstimator
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.linear_model import LogisticRegression
-from sklearn.metrics import ConfusionMatrixDisplay, accuracy_score, f1_score, precision_score, recall_score
+from sklearn.metrics import (  # sklearn ships no types
+    ConfusionMatrixDisplay,
+    accuracy_score,  # pyright: ignore[reportUnknownVariableType]
+    f1_score,  # pyright: ignore[reportUnknownVariableType]
+    precision_score,  # pyright: ignore[reportUnknownVariableType]
+    recall_score,  # pyright: ignore[reportUnknownVariableType]
+)
 from sklearn.pipeline import Pipeline
 
 from src.config import Config, load_config
@@ -90,15 +97,18 @@ def train(cfg: Config, params: dict[str, Any] | None = None) -> TrainResult:
             **merged_params(cfg, params),
         })
         features = train_df.drop(columns=[target])
-        pipeline.fit(features, train_df[target])
+        pipeline.fit(features, train_df[target])  # pyright: ignore[reportUnknownMemberType]
         test_x = test_df.drop(columns=[target])
-        predictions = pipeline.predict(test_x)
+        predictions = cast(Any, pipeline.predict(test_x))  # pyright: ignore[reportUnknownMemberType]
         metrics = compute_metrics(test_df[target], predictions)
         if cfg.model.primary_metric not in metrics:
             raise ValueError(f"primary_metric '{cfg.model.primary_metric}' not in {sorted(metrics)}")
         mlflow.log_metrics(metrics)
-        figure = ConfusionMatrixDisplay.from_predictions(test_df[target], predictions).figure_
-        mlflow.log_figure(figure, "confusion_matrix.png")
+        display: Any = ConfusionMatrixDisplay.from_predictions(  # pyright: ignore[reportUnknownMemberType]
+            test_df[target], predictions
+        )
+        figure: Figure = display.figure_
+        mlflow.log_figure(figure, "confusion_matrix.png")  # pyright: ignore[reportUnknownMemberType]
         plt.close(figure)
         mlflow.log_dict(asdict(cfg), "config.json")
         info = log_model(
