@@ -11,10 +11,12 @@ SHIFT_STD = 0.7  # how many standard deviations the numeric columns move
 
 
 def shifted_records(test: pd.DataFrame, target: str, shift: float = SHIFT_STD) -> list[dict[str, object]]:
-    """Feature records from the test set; numeric columns move by `shift` standard deviations."""
+    """Feature records from the test set; numeric columns move by `shift` standard deviations (ints stay ints)."""
     features = test.drop(columns=[target])
     for column in features.select_dtypes(include="number").columns:
-        features[column] = features[column] + shift * features[column].std()
+        moved = features[column] + shift * features[column].std()
+        # integer columns (lead_time, nights, adults) must stay integers for the /predict schema
+        features[column] = moved.round().astype("Int64") if pd.api.types.is_integer_dtype(features[column]) else moved
     return features.astype(object).where(features.notna(), None).to_dict(orient="records")
 
 
